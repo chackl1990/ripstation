@@ -60,7 +60,7 @@ module RipStation
       end
       if doc.key?('history')
         records!(doc['history'], 'history') do |job|
-          object!(job, JOB_FIELDS, %w[path bytes size size_warning suggestions audio_warning stereo_warning video_errors video_incomplete audio_report display_title log_id drive_rip])
+          object!(job, JOB_FIELDS, %w[path bytes size size_warning suggestions audio_warning stereo_warning video_errors video_incomplete video_report audio_report display_title log_id drive_rip])
           raise Problem unless [true, false].include?(job.fetch('drive_rip', false))
           if job.key?('log_id')
             id = job['log_id']
@@ -72,6 +72,7 @@ module RipStation
           %w[video_errors video_incomplete].each do |flag|
             raise Problem unless [true, false].include?(job.fetch(flag, false))
           end
+          raise Problem if job.key?('video_report') && !job['video_report'].is_a?(String)
           audio_report!(job['audio_report']) if job.key?('audio_report')
           titles = job.fetch('suggestions', [])
           raise Problem unless titles.is_a?(Array) && titles.size <= 7 && titles.all? { |s| s.is_a?(String) && s.size <= 255 }

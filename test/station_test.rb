@@ -931,7 +931,7 @@ class StationTest < Minitest::Test
     assert_equal 'vcd', Media.video_kind(@disc[:root])
     result = task.run
     assert_equal 'completed', result[:state]
-    assert_equal ['Track 01.mkv', 'Track 02.mkv'], Dir.children(result[:path]).sort
+    assert_equal ['Track 01.mkv', 'Track 02.mkv'].push(VideoVerification::FILE).sort, Dir.children(result[:path]).sort
     reads = @updates.filter_map { |u| u[:timing] }
     assert_equal 2, reads.length
     assert_equal reads.last[:total], reads.first.dig(:later, :vcd)
@@ -958,7 +958,7 @@ class StationTest < Minitest::Test
       worker.instance_variable_set(:@final_name, -> { 'Märchen (2024)' })
       result = worker.run
       assert_equal 'completed', result[:state]
-      assert_equal ['Märchen (2024)_t00.mkv', 'Märchen (2024)_t101.mkv'], Dir.children(result[:path]).sort
+      assert_equal ['Märchen (2024)_t00.mkv', 'Märchen (2024)_t101.mkv'].push(VideoVerification::FILE).sort, Dir.children(result[:path]).sort
       assert_equal 2 * File.size(movie), result[:bytes]
       assert_equal 'MakeMKV saved 2 titles · MKV verification passed', result[:message]
     end
@@ -985,7 +985,7 @@ class StationTest < Minitest::Test
       RUBY
       result = task.run
       assert_equal 'completed', result[:state]
-      assert_equal ["#{kind}_t00.mkv"], Dir.children(result[:path])
+      assert_equal ["#{kind}_t00.mkv"].push(VideoVerification::FILE).sort, Dir.children(result[:path]).sort
     end
   end
 
@@ -1021,7 +1021,7 @@ class StationTest < Minitest::Test
     result = task.run
     assert_equal 'completed', result[:state]
     assert_equal File.join(@dir, 'bluray_video', @disc[:label]), result[:path]
-    assert_equal ['Film.mkv'], Dir.children(result[:path])
+    assert_equal ['Film.mkv'].push(VideoVerification::FILE).sort, Dir.children(result[:path]).sort
     output = File.join(result[:path], 'Film.mkv')
     timings = @updates.filter_map { |u| u[:timing] }
     assert_equal :remux_2d, timings.last[:kind]

@@ -10,7 +10,7 @@ module RipStation
 
     def suffix(cfg, disc)
       if Targets.preview?(cfg, disc)
-        flat = Targets.ffmpeg_2d?(cfg, disc)
+        flat = Targets.playlist_2d?(cfg, disc)
         ending = flat ? '.TEST.mkv' : ".TEST#{BD3D.suffix(cfg)}.mkv"
         return ending unless cfg['quality_series']
         cfg = Video2D.encoder(cfg) if flat

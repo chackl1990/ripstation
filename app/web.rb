@@ -350,7 +350,8 @@ module RipStation
           crf_presets: BD3D::ENCODERS['cpu'][:levels], encoders: BD3D::ENCODERS,
           audio_formats: AudioEncoding::FORMATS, local: local, tmdb: @station.tmdb_configured?,
           tools: TOOLS.transform_values { |p| File.file?(p) }, demo: @station.demo }
-      when '/api/history' then @station.journal.jobs.map { |job| job.except(:audio_report) }
+      when '/api/history' then @station.journal.jobs.map { |job| job.except(:audio_report, :video_report) }
+      when %r{\A/api/video-reports/([a-f0-9]{24})\z} then @station.video_report(Regexp.last_match(1))
       when %r{\A/api/audio-reports/([a-f0-9]{24})\z} then @station.audio_report(Regexp.last_match(1))
       when %r{\A/api/album-choices/([a-f0-9]{24})\z}
         id = Regexp.last_match(1)

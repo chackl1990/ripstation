@@ -602,3 +602,8 @@ pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflo
   .playlist-row>.actions{grid-column:2;justify-self:start}
   .playlist-confirm{grid-column:1/-1}
 }
+
+#modal:has(.video-review){width:min(94vw,850px)}
+.video-review summary{cursor:pointer;font-weight:600}
+.video-review pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+.video-review pre b{color:#ffc271}

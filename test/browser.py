@@ -514,6 +514,9 @@ def smoke(page):
     uhd = page.locator("select[name=output_bluray_uhd]")
     prepare = page.locator("input[name=uhd_stage_playlist]")
     expect(prepare).to_be_hidden()
+    uhd.select_option("mkvmerge")
+    expect(prepare).to_be_hidden()
+    expect(page.locator("select[name=output_dvd_video] option[value=mkvmerge]")).to_have_count(0)
     uhd.select_option("ffmpeg_copy")
     expect(prepare).to_be_visible()
     expect(prepare).to_be_checked()
@@ -683,7 +686,7 @@ def smoke(page):
     expect(page.locator("input[name=path_bluray_3d]")).to_have_value(r"D:\Images")
     expect(page.locator("select[name=sbs]")).to_be_hidden()
     output = page.locator("select[name=output_bluray_3d]")
-    assert output.locator('option').evaluate_all("opts=>opts.map(o=>o.value)") == ["iso", "mkv", "mkv_2d", "ffmpeg_copy", "ffmpeg_encode"]
+    assert output.locator('option').evaluate_all("opts=>opts.map(o=>o.value)") == ["iso", "mkv", "mkv_2d", "mkvmerge", "ffmpeg_copy", "ffmpeg_encode"]
     output.select_option("mkv")
     expect(page.locator("input[name=bd3d_test]")).not_to_be_checked()
     click("Save settings")
@@ -1238,10 +1241,17 @@ def check_playlists(page):
     expect(page.locator("#playlist-list")).to_contain_text("Incomplete")
     expect(page.locator("[data-skip]")).to_have_count(0)
     page.get_by_role("button", name="Done", exact=True).click()
-    result.update(state="completed", kind="bluray_video", mkv=True, phase=None, percent=50.0,
+    report = "RipStation\r\nReview timing warnings\r\n" + "="*64 + "\r\nMovie.mkv\r\n---\r\nREVIEW   Audio · +96 ms"
+    page.route("**/api/video-reports/*", lambda route: route.fulfill(json={"text":report}))
+    result.update(state="completed", kind="bluray_video", mkv=True, phase=None, percent=50.0, video_report_id=job,
                   video_errors=True, stereo_warning=True, message="Reached 00:07:00 of 00:14:00 · Saved as .incomplete.mkv")
     expect(page.locator(".drive-title .tag").first).to_have_text("Incomplete")
     expect(page.locator(".video-errors")).to_contain_text(".incomplete.mkv")
+    page.locator(".drive-controls [data-action=video-report]").first.click()
+    expect(page.locator(".video-review summary")).to_have_text("Movie.mkv")
+    expect(page.locator(".video-review pre")).to_contain_text("+96 ms")
+    page.get_by_role("button", name="Done", exact=True).click()
+    page.unroute("**/api/video-reports/*")
     page.locator(".drive-controls [data-action=again]").first.click()
     expect(page.locator("#modal")).to_contain_text("from the beginning")
     page.get_by_role("button", name="Back", exact=True).click()

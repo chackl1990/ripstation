@@ -38,6 +38,22 @@ class AdminTest < Minitest::Test
     FileUtils.remove_entry(@dir)
   end
 
+  def test_saved_video_report_survives_restart_without_a_disc
+    start_web
+    @station.journal.finish(drive: 'Z', time: Time.now.iso8601, state: 'completed', label: 'Film',
+                            kind: 'bluray_video', video_report: 'Packet timing details')
+    stop_web
+    start_web
+    client = AdminClient.setup(@web)
+    row = JSON.parse(client.get('/api/history').body).first
+    refute row.key?('video_report')
+    id = row.fetch('video_report_id')
+    assert_equal id, @station.journal.drive_rips.first.fetch(:video_report_id)
+    path = "/api/video-reports/#{id}"
+    assert_equal '401', @http.get(path).code
+    assert_equal 'Packet timing details', JSON.parse(client.get(path).body).fetch('text')
+  end
+
   def test_hard_lock_closes_idle_and_reused_sockets
     start_web
     admin = @web.instance_variable_get(:@admin)

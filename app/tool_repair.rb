@@ -104,7 +104,9 @@ module RipStation
 
     # Keep unrelated drives and the web server available during a download.
     def waiting_for(disc, cfg)
-      needed = if Targets.ffmpeg_2d?(cfg, disc)
+      needed = if cfg.dig('video_formats', disc[:kind]) == 'mkvmerge'
+                 %i[mkvmerge ffmpeg]
+               elsif Targets.playlist_2d?(cfg, disc)
                  disc[:kind] == 'bluray_uhd' && Targets.pool(cfg, disc) == 'max_copy_jobs' ? %i[ffmpeg mkvmerge] : [:ffmpeg]
                elsif Targets.preview?(cfg, disc) || Targets.encode_3d?(cfg, disc)
                  %i[mvc ffmpeg avisynth]

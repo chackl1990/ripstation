@@ -37,6 +37,16 @@ module RipStation
       true
     end
 
+    def direct_playlist(dir, plan, file, report, marks, layout)
+      exe = @tools[:mkvmerge]
+      raise Problem, 'MKVToolNix missing. Check Tools & processes.' unless exe && File.size?(exe)
+      playlist = File.join(@disc.fetch(:root), 'BDMV', 'PLAYLIST', plan.title)
+      playlist = File.absolute_path(playlist).tr('/', File::ALT_SEPARATOR || '/')
+      info = identify_dolby_input(dir, playlist)
+      raise Problem, "mkvmerge cannot open #{plan.title} directly" unless dolby_playlist?(info, plan)
+      mux_dolby_playlist(dir, plan, file, report, marks, layout, playlist, info, direct: true)
+    end
+
     def merge_dolby_vision(dir, plan, file, report, marks, layout)
       exe = @tools[:mkvmerge]
       unless exe && File.size?(exe)
@@ -116,7 +126,7 @@ module RipStation
       Gem.win_platform? ? playlist.tr('/', '\\') : playlist
     end
 
-    def mux_dolby_playlist(dir, plan, file, report, marks, layout, playlist, info, start: 0.0)
+    def mux_dolby_playlist(dir, plan, file, report, marks, layout, playlist, info, start: 0.0, direct: false)
       options = dolby_track_options(info.fetch('tracks'), layout)
       args = [@tools.fetch(:mkvmerge), '--gui-mode', '--abort-on-warnings', '-o', file]
       unless marks.empty?
@@ -127,12 +137,12 @@ module RipStation
                  i + 1, hours, rest / 60_000, rest / 1000 % 60, rest % 1000, i + 1, i + 1)
         end
         File.binwrite(File.join(dir, 'marks.txt'), chapters.join)
-        args.concat(%w[--chapters marks.txt])
+        args.concat(["--chapters", File.join(dir, "marks.txt")])
       end
       args.concat([*options, '--no-chapters', playlist])
-      @log.call("Combining Dolby Vision layers without re-encoding · #{plan.title}")
+      @log.call(direct ? "MKVToolNix Direct · #{plan.title}" : "Combining Dolby Vision layers without re-encoding · #{plan.title}")
       with_stereo_output(file, profile: @video_label) do
-        phase = 'Merging Dolby Vision'
+        phase = direct ? 'MKVToolNix Direct' : 'Merging Dolby Vision'
         report.call(phase, start, 0, timing: { kind: :copy_2d, total: plan.seconds, partial: true }, position: 0)
         execute(args, dir, quiet: true) do |tail|
           progress = tail.scan(/#GUI#progress (\d+)%/).last&.first.to_f.clamp(0, 100) / 100
@@ -153,7 +163,7 @@ module RipStation
       by_pid = identified.group_by { |s| s.dig('properties', 'stream_id') }
       ids = []
       args = []
-      pids = [0x1011] + (layout.tracks + layout.secondary).map { |s| s.fetch('id').to_i(16) }
+      pids = [(layout.primary['id'] || '0x1011').to_i(16)] + (layout.tracks + layout.secondary).map { |s| s.fetch('id').to_i(16) }
       pids.each_with_index do |pid, i|
         track = by_pid[pid]&.shift
         raise Problem, format('mkvmerge missing PID 0x%x', pid) unless track

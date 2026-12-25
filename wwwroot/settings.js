@@ -28,6 +28,7 @@ export async function settings(activeTab) {
     if (key==='vcd') return {iso:'ISO',mkv:'MKV · FFmpeg (Lossless)'}
     const normal = key==='bluray_3d' ? {iso:'ISO',mkv:'3D MKV · Automatic',mkv_2d:'2D MKV · MakeMKV'} : {iso:'ISO',mkv:'MKV · MakeMKV'}
     const label = key==='bluray_3d'?'2D MKV':'MKV'
+    if (key.startsWith('bluray_')) normal.mkvmerge=label+' · MKVToolNix Direct'
     return {...normal,ffmpeg_copy:label+' · FFmpeg (Lossless)',ffmpeg_encode:label+' · FFmpeg (Compressed)'}
   }
   const videoFields = (key,title) => `<div class="video-destination">
@@ -79,7 +80,7 @@ export async function settings(activeTab) {
           <p class="form-hint">Each video format has its own folder. Switching between ISO and MKV keeps both paths.</p>
           <p class="form-hint">Variables: {LABEL} {TYPE} {DRIVE} {DATE} {TIME} {YEAR}</p>
           <h3>Video discs</h3>
-          <p class="form-hint">MakeMKV and FFmpeg Lossless keep the original video. FFmpeg Compressed uses the 2D profile below. VCD and SVCD use one lossless MKV per video track.</p>
+          <p class="form-hint">MKVToolNix Direct reads Blu-ray playlists without re-encoding or FFmpeg read retries. Full MKV jobs scan the saved files for timing gaps. See History → Video report. FFmpeg Compressed uses the 2D profile below. VCD and SVCD use one lossless MKV per video track.</p>
           ${field('min_minutes','Minimum title length for DVDs and Blu-rays (minutes)','type="number" min="0" max="240" required')}
           ${Object.keys(c.video_formats).map(k=>videoFields(k,types[k])).join('')}
           <div id="flat-profile" hidden>
@@ -526,7 +527,7 @@ export function renderTools(status) {
 
 function toolList(panel,{tool_status,tool_versions={},local,demo}) {
   if (!panel || (!tool_status && (!demo || panel.dataset.state))) return
-  const titles={dd:'dd · uutils',cue:'CUETools',ffmpeg:'FFmpeg',ffprobe:'FFprobe',mkvmerge:'MKVToolNix · Dolby Vision',makemkv:'MakeMKV',mvc:'MVCSource · 3D MKV',avisynth:'AviSynth+ x64'}
+  const titles={dd:'dd · uutils',cue:'CUETools',ffmpeg:'FFmpeg',ffprobe:'FFprobe',mkvmerge:'MKVToolNix · Direct / Dolby Vision',makemkv:'MakeMKV',mvc:'MVCSource · 3D MKV',avisynth:'AviSynth+ x64'}
   const labels={installed:'Installed',repairing:'Preparing…',setup:'Setup ready',missing:'Missing'}
   const key=JSON.stringify([tool_status,tool_versions,local,demo])
   if (key===panel.dataset.state) return

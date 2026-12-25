@@ -98,9 +98,16 @@ module RipStation
     def check_source(row, options)
       kind = row[:folder_kind] || row[:source_kind]
       return unless kind
+      check_direct(kind, options['mode'])
       raise Problem, 'Disc folders require MKV output' if row[:folder_kind] && options['mode'] == 'iso'
       if options['mode'] == 'sbs' && kind != 'bluray_3d'
         raise Problem, 'Side-by-side output requires a 3D Blu-ray'
+      end
+    end
+
+    def check_direct(kind, mode)
+      if mode == 'mkvmerge' && !Video2D::DIRECT_TYPES.include?(kind)
+        raise Problem, 'MKVToolNix Direct requires a Blu-ray source'
       end
     end
 
@@ -109,6 +116,7 @@ module RipStation
       saved = row[:settings]
       formats = saved['video_formats'].dup
       check_source(row, opts)
+      check_direct(kind, opts['mode'])
       if row[:folder_kind] && formats[kind] == 'iso'
         formats[kind] = kind == 'bluray_3d' ? 'mkv_2d' : 'mkv'
       end

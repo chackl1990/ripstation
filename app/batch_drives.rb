@@ -6,7 +6,12 @@ module RipStation
   module BatchDrives
     def jobs
       @lock.synchronize do
-        @batch.snapshot(live_drives).merge(paused: @paused, blocked: !!(@drain || @updating),
+        snapshot = @batch.snapshot(live_drives)
+        reports = @journal.jobs.filter_map { |job| job[:video_report_id] }.to_set
+        snapshot[:jobs].each do |row|
+          row[:video_report_id] = row[:job_id] if reports.include?(row[:job_id])
+        end
+        snapshot.merge(paused: @paused, blocked: !!(@drain || @updating),
                                        drive_rips: @journal.drive_rips,
                                        encode: pool_usage('max_encode_jobs'), copy: pool_usage('max_copy_jobs'),
                                        defaults: @settings.current.slice(*IsoQueue::PROFILE, 'video_formats'),

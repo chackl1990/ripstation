@@ -21,6 +21,44 @@ class Video2DTest < Minitest::Test
     FileUtils.remove_entry(@root)
   end
 
+  def timing_scan
+    VideoVerification.new('streams' => [
+      { 'index' => 0, 'codec_type' => 'video', 'avg_frame_rate' => '25/1' },
+      { 'index' => 1, 'codec_type' => 'audio' }
+    ])
+  end
+
+  def test_timing_reorders_b_frames_and_ignores_rounding
+    scan = timing_scan
+    [0, 0.08, 0.04, 0.12].each { |pts| scan.feed("0|#{pts}|0.04") }
+    5.times { |i| scan.feed("1|#{0.032 * i}|0.032") }
+    assert_includes scan.render.join, 'Change +0.0 ms'
+    refute scan.warning
+  end
+
+  def test_timing_flags_a_gap_even_when_both_tracks_end_together
+    scan = timing_scan
+    scan.feed('0|0|0.160')
+    scan.feed('1|0|0.032')
+    scan.feed('1|0.128|0.032')
+    text = scan.render.join
+    assert scan.warning
+    assert_includes text, 'Change +0.0 ms'
+    assert_match(/Gap +[+]96.0 ms/, text)
+    assert_includes text, 'Long frame'
+  end
+
+  def test_timing_reports_overlap_missing_pts_and_end_drift
+    scan = timing_scan
+    scan.feed('0|0|0.04')
+    %w[0 0 2.032 N/A].each { |pts| scan.feed("1|#{pts}|0.032") }
+    text = scan.render.join
+    assert scan.warning
+    assert_match(/Overlap +-32.0 ms/, text)
+    assert_includes text, '1 missing timestamps'
+    assert_includes text, 'Change +2024.0 ms'
+  end
+
   def test_real_copy_and_encode_with_multiple_tracks_and_chapters
     sample = File.join(@root, 'sample.m2ts')
     SparsePGS.build(@tools[:ffmpeg], sample, seconds: 3, size: '160x96')
@@ -120,7 +158,7 @@ class Video2DTest < Minitest::Test
         result = task.run
         assert result[:video_errors]
         assert_in_delta 25, result[:percent], 1
-        assert_equal ['Feature_t00.incomplete.mkv'], Dir.children(result[:path])
+        assert_equal ['Feature_t00.incomplete.mkv'].push(VideoVerification::FILE).sort, Dir.children(result[:path]).sort
         assert_includes result[:message], 'Input error'
       end
     end
@@ -360,7 +398,7 @@ class Video2DTest < Minitest::Test
     hashes = [original, file].map { |path| VideoDiscFixture.stream_hashes(@tools[:ffmpeg], path) }
     assert_equal hashes.first, hashes.last
     assert_equal 2, worker.video_info(@root, ['-i', file])['chapters'].size
-    assert_equal ['Feature_t00.mkv'], Dir.children(File.dirname(file))
+    assert_equal ['Feature_t00.mkv'].push(VideoVerification::FILE).sort, Dir.children(File.dirname(file)).sort
 
     messages.clear
     worker = build.call
@@ -460,7 +498,7 @@ class Video2DTest < Minitest::Test
     end
     result = task.run
     assert result[:stereo_warning]
-    assert_equal %w[Feature_t00.mkv Feature_t03.mkv], Dir.children(result[:path]).sort
+    assert_equal %w[Feature_t00.mkv Feature_t03.mkv].push(VideoVerification::FILE).sort, Dir.children(result[:path]).sort
     assert_includes result[:message], '1 deselected'
     assert_includes result[:message], '1 failed'
     assert_includes result[:message], 'First failure · 00001.mpls · Broken title'
@@ -489,11 +527,13 @@ class Video2DTest < Minitest::Test
       end
     end
     result = task.run
-    refute result[:stereo_warning]
+    # These synthetic titles contain the playlist name instead of MKV bytes.
+    assert result[:stereo_warning]
+    assert_includes result[:video_report], 'Timing check unavailable'
     assert_equal 'completed', result[:state]
     assert_includes result[:message], '1 skipped while running'
     assert_equal %w[completed skipped completed], titles.snapshot.map { |t| t[:state] }
-    assert_equal %w[Feature_t00.mkv Feature_t02.mkv], Dir.children(result[:path]).sort
+    assert_equal %w[Feature_t00.mkv Feature_t02.mkv].push(VideoVerification::FILE).sort, Dir.children(result[:path]).sort
     assert_equal 1, messages.grep(/Skipped 00001.mpls/).size
     assert_empty Dir.glob(File.join(@root, '*.partial'))
   end
@@ -531,6 +571,11 @@ class Video2DTest < Minitest::Test
         assert_equal ['cpu', 'h264', 8], cfg.values_at('bd3d_encoder', 'bd3d_codec', 'bd3d_memory_gb')
         assert_equal 16, BD3D.level(Video2D.encoder(cfg))
       end
+    end
+    assert_raises(Problem) { settings.validate('video_formats' => { 'dvd_video' => 'mkvmerge' }) }
+    Video2D::DIRECT_TYPES.each do |kind|
+      cfg = settings.validate('video_formats' => { kind => 'mkvmerge' })
+      assert_equal 'max_copy_jobs', Targets.pool(cfg, { kind: kind })
     end
     assert_raises(Problem) { settings.validate('video2d_encoder' => 'other') }
     assert_raises(Problem) { settings.validate('video_formats' => { 'vcd' => 'ffmpeg_encode' }) }

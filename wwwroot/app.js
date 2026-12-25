@@ -262,7 +262,7 @@ export function driveRip(job, onCard=false) {
       <div class="cut" title="${esc(name)}"><b>${esc(source)}</b> · ${esc(name)}</div>
       <div class="sub">${when} · ${esc(result)}</div>
     </div>
-    <div class="actions">${textLogButton(job.log_id) || '<span class="sub">Log unavailable</span>'}${reportButton(job)}</div>
+    <div class="actions">${textLogButton(job.log_id) || '<span class="sub">Log unavailable</span>'}${reportButton(job)}${videoReportButton(job)}</div>
   </div>`
 }
 
@@ -286,7 +286,7 @@ function drive(d) {
     ${d.last_rip && (!d.log_id || d.last_rip.log_id !== d.log_id) ? driveRip(d.last_rip,true) : ''}
     <div class="drive-controls">${button('details','Details','list-details','ghost-secondary')}
     ${active && d.playlists?.length ? button('playlists','Playlists · '+d.playlists.length,'list-details','ghost-secondary') : ''}
-    ${renameButton(d)}${secondary}${active ? button('cancel','Cancel','player-stop','ghost-danger') : d.batch_id ? '<a href="#jobs" class="btn btn-ghost-secondary">Jobs</a>' : d.mounted ? button('eject-iso','Eject ISO','eject','ghost-secondary') : button('eject','Eject','eject','ghost-secondary')}</div>`
+    ${videoReportButton(d)}${renameButton(d)}${secondary}${active ? button('cancel','Cancel','player-stop','ghost-danger') : d.batch_id ? '<a href="#jobs" class="btn btn-ghost-secondary">Jobs</a>' : d.mounted ? button('eject-iso','Eject ISO','eject','ghost-secondary') : button('eject','Eject','eject','ghost-secondary')}</div>`
 }
 
 function showPlaylists(drive) {
@@ -416,7 +416,7 @@ function dashboard() {
   }
   for (const d of status.drives) {
     const card = $(`[data-drive="${d.letter}"]`)
-    const key = JSON.stringify([d.state,d.model,d.label,d.display_title,d.kind,d.message,d.mounted,d.image_path,d.folder,d.base_view,d.preview,d.job_id,d.output_name,d.tags_saved,d.suggestions,d.imdb_matches,d.media_title,d.playlists?.length,d.stereo_warning,d.video_errors,d.video_incomplete,d.after_update,d.audio_choice,d.tracks_retained,d.last_rip,d.log_id])
+    const key = JSON.stringify([d.state,d.model,d.label,d.display_title,d.kind,d.message,d.mounted,d.image_path,d.folder,d.base_view,d.preview,d.job_id,d.output_name,d.tags_saved,d.suggestions,d.imdb_matches,d.media_title,d.playlists?.length,d.stereo_warning,d.video_errors,d.video_incomplete,d.after_update,d.audio_choice,d.tracks_retained,d.video_report_id,d.last_rip,d.log_id])
     if (modal.open) $('#rename-form')?.syncJob(d)
     if (card.dataset.key !== key) {
       card.dataset.key = key
@@ -495,6 +495,10 @@ function filtered() {
   return rows.filter(r=>(!letter || letter === r.drive) && (!result || result === (incompleteVideo(r) ? 'incomplete' : r.state || r.level)) && JSON.stringify(r).toLowerCase().includes(q))
 }
 
+export function videoReportButton(job) {
+  return job.video_report_id ? button('video-report','Video report','file-text','ghost-secondary',`data-id="${esc(job.video_report_id)}"`) : ''
+}
+
 export function textLogButton(id) {
   if (!/^(?:[A-Z]|Folder[1-9]\d?)(-[a-f0-9]{24})?$/.test(id)) return ''
   return button('job-log',id.includes('-')?'Job log':id.length===1?'Drive text log':'Folder text log','file-text','default btn-sm',`data-log="${id}"`)
@@ -533,7 +537,7 @@ function renderRows() {
   $('#records').innerHTML = list.length ? page === 'logs' ? eventRows(list,true) : list.map(r=>`<div class="job">
     <div class="rowline"><h3 title="${esc(r.label)}">${esc(r.display_title || r.label)}</h3>${tag(r)}</div>
     <div class="sub">${date(r.time)} · ${time(r.time)} · ${esc(sourceLabel(r.drive))} · ${types[r.kind]} · ${size(r.bytes)} · ${duration(r.duration)}</div>
-    <div>${esc(r.message)}</div><div class="rowline output-path"><span class="sub">${esc(r.path)}</span><div class="actions">${textLogButton(r.log_id)}${reportButton(r)}${renameButton(r)}</div></div></div>`).join('') : `<div class="empty-state">${rows.length ? 'No matching records' : 'No records yet'}</div>`
+    <div>${esc(r.message)}</div><div class="rowline output-path"><span class="sub">${esc(r.path)}</span><div class="actions">${textLogButton(r.log_id)}${reportButton(r)}${videoReportButton(r)}${renameButton(r)}</div></div></div>`).join('') : `<div class="empty-state">${rows.length ? 'No matching records' : 'No records yet'}</div>`
 }
 
 function showUsage({cpu_percent, ram_percent, ram_used, ram_total, gpus}) {
@@ -668,6 +672,22 @@ async function handle(btn) {
   const drive = btn.closest('[data-drive]')?.dataset.drive || btn.dataset.letter
   if (action === 'mount-iso') return mountImage(status,poll)
   if (action === 'eject-iso') return ejectImage(drive,status.drives.find(d=>d.letter===drive),poll)
+  if (action === 'video-report') {
+    const data = await api('video-reports/'+btn.dataset.id)
+    const parts = data.text.split(/^={64}\r?$/m)
+    const intro = parts.shift().trim().split(/\r?\n/)
+    const summary = intro[1] || intro[0]
+    dialog('Video verification',`<div class="audio-review video-review">
+      <div class="report-result">${icon('file-text')}<b>${esc(summary)}</b></div>
+      <p class="form-hint">${esc(intro.slice(2).join(' '))}</p>
+      ${parts.map((part,index)=>{
+        const [file,,...rows] = part.trim().split(/\r?\n/)
+        return `<details ${index===0?'open':''}><summary>${esc(file)}</summary><pre>${rows.map(line=>
+          line.startsWith('REVIEW') ? `<b class="amber">${esc(line)}</b>` : esc(line)).join('\n')}</pre></details>`
+      }).join('')}
+      <div class="rowline"><span class="sub">VideoRipVerificationReport.txt</span>${button('close','Done','check','primary')}</div></div>`)
+    return
+  }
   if (action === 'audio-report') return showReport(btn.dataset.id)
   if (action === 'job-log') return showTextLog(btn.dataset.log)
   if (action === 'review-audio') return reviewAudio(status.drives.find(d=>d.letter===drive))

@@ -119,7 +119,7 @@ module RipStation
       audio = %w[audio mixed].include?(disc[:kind])
       dir = Targets.directory(cfg, disc)
       if Targets.preview?(cfg, disc)
-        flat = Targets.ffmpeg_2d?(cfg, disc)
+        flat = Targets.playlist_2d?(cfg, disc)
         profile = flat ? Video2D.profile(cfg, disc) : BD3D.profile(cfg)
         minutes = cfg[flat ? 'video2d_test_minutes' : 'bd3d_test_minutes']
         path = File.join(dir, disc[:label] + Output.suffix(cfg, disc))

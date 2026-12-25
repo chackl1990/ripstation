@@ -230,7 +230,7 @@ class PreviewTest < Minitest::Test
       end
     end
     result = worker.run
-    assert_equal %i[read probe encode] + [5, :encode, :verify], events
+    assert_equal %i[read probe encode] + [5, :encode, :verify, :verify], events
     assert_equal 'verified', File.read(File.join(result[:path], 'Feature_t00.3D.SBS.mkv'))
     assert messages.any? { |msg| msg.include?('Retrying MKV output 1 of 1 in 5 seconds') }
     assert messages.any? { |msg| msg.include?('Restored missing MKV work folder') }
@@ -487,7 +487,7 @@ class PreviewTest < Minitest::Test
     assert result[:stereo_warning]
     assert_includes result[:message], '1 failed'
     assert_equal 20, result[:bytes]
-    assert_equal %w[Feature_t00.3D.SBS.mkv Feature_t02.3D.SBS.mkv], Dir.children(result[:path]).sort
+    assert_equal %w[Feature_t00.3D.SBS.mkv Feature_t02.3D.SBS.mkv].push(VideoVerification::FILE).sort, Dir.children(result[:path]).sort
     assert_empty Dir.glob(File.join(@root, '*.partial'))
   end
 
@@ -511,14 +511,16 @@ class PreviewTest < Minitest::Test
       File.write(file, plan.title)
     end
     result = worker.run
-    refute result[:stereo_warning]
+    # These synthetic titles contain the playlist name instead of MKV bytes.
+    assert result[:stereo_warning]
+    assert_includes result[:video_report], 'Timing check unavailable'
     assert_in_delta 50 * 12.0 / 33, updates.first[:percent]
     assert_in_delta 50, updates[1][:percent]
     assert_in_delta 50 * 12.0 / 22, updates.last[:percent]
     assert_equal 10 * 60 * 24, updates.last.dig(:remaining_work, :encode_3d)
     assert_equal %w[completed skipped completed], titles.snapshot.map { |r| r[:state] }
     assert_raises(Problem) { titles.select('00002.mpls', true) }
-    assert_equal %w[Feature_t00.3D.SBS.mkv Feature_t02.3D.SBS.mkv], Dir.children(result[:path]).sort
+    assert_equal %w[Feature_t00.3D.SBS.mkv Feature_t02.3D.SBS.mkv].push(VideoVerification::FILE).sort, Dir.children(result[:path]).sort
   end
 
   def test_missing_clip_is_a_warning_when_other_titles_succeed
@@ -527,7 +529,7 @@ class PreviewTest < Minitest::Test
     worker.define_singleton_method(:encode_title) { |_, plan, file, *, **| File.write(file, plan.title) }
     result = worker.run
     assert result[:stereo_warning]
-    assert_equal 2, Dir.children(result[:path]).size
+    assert_equal 3, Dir.children(result[:path]).size
     assert_includes result[:message], '1 failed'
   end
 
@@ -573,9 +575,11 @@ class PreviewTest < Minitest::Test
     worker.define_singleton_method(:encode_title) { |_, plan, file, *, **| File.write(file, plan.title) }
     result = worker.run
     assert_equal 'completed', result[:state]
-    refute result[:stereo_warning]
+    # These synthetic titles contain the playlist name instead of MKV bytes.
+    assert result[:stereo_warning]
+    assert_includes result[:video_report], 'Timing check unavailable'
     assert_equal %w[completed skipped completed], titles.snapshot.map { |t| t[:state] }
-    assert_equal %w[Feature_t00.3D.SBS.mkv Feature_t02.3D.SBS.mkv], Dir.children(result[:path]).sort
+    assert_equal %w[Feature_t00.3D.SBS.mkv Feature_t02.3D.SBS.mkv].push(VideoVerification::FILE).sort, Dir.children(result[:path]).sort
     assert_equal 3, staged.size
     refute staged.any? { |dir| File.exist?(dir) }
   end
@@ -596,7 +600,7 @@ class PreviewTest < Minitest::Test
     assert_equal 'completed', result[:state]
     assert_equal 10, result[:bytes]
     assert_equal %w[completed skipped skipped], titles.snapshot.map { |t| t[:state] }
-    assert_equal ['Feature_t00.3D.SBS.mkv'], Dir.children(result[:path])
+    assert_equal ['Feature_t00.3D.SBS.mkv'].push(VideoVerification::FILE).sort, Dir.children(result[:path]).sort
     assert_raises(Problem) { titles.skip('00001.mpls') }
     assert_empty Dir.glob(File.join(@root, '*.partial'))
   end
@@ -676,7 +680,7 @@ class PreviewTest < Minitest::Test
     end
     result = worker.run
     assert_equal 'completed', result[:state]
-    assert_equal ['Sample (2024)_t00.3D.SBS.mkv', 'Sample (2024)_t01.3D.SBS.mkv'], Dir.children(result[:path]).sort
+    assert_equal ['Sample (2024)_t00.3D.SBS.mkv', 'Sample (2024)_t01.3D.SBS.mkv'].push(VideoVerification::FILE).sort, Dir.children(result[:path]).sort
     steps = updates.filter_map { |u| u[:timing] }
     assert_equal %i[read_3d encode_3d read_3d encode_3d], steps.map { |step| step[:kind] }
     assert_equal({ read_3d: 24 * 192, encode_3d: 720 * 24 }, steps[1][:later])

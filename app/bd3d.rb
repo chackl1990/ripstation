@@ -136,7 +136,8 @@ module RipStation
   # and validation. A flat job has no stereo layout or SBS filename markers.
   module Video2D
     TYPES = %w[dvd_video bluray_video bluray_3d bluray_uhd].freeze
-    MODES = %w[ffmpeg_copy ffmpeg_encode].freeze
+    MODES = %w[ffmpeg_copy ffmpeg_encode mkvmerge].freeze
+    DIRECT_TYPES = %w[bluray_video bluray_3d bluray_uhd].freeze
     OPTIONS = BD3D::OPTIONS.except('bd3d_half_suffix', 'bd3d_suffix')
                           .transform_keys { |key| key.sub('bd3d_', 'video2d_') }.merge(
       'video2d_codec' => 'h264', 'video2d_quality' => 'high', 'video2d_crf' => 18,
@@ -148,6 +149,7 @@ module RipStation
     end
 
     def self.profile(cfg, disc)
+      return '2D · MKVToolNix Direct' if cfg.dig('video_formats', disc[:kind]) == 'mkvmerge'
       cfg.dig('video_formats', disc[:kind]) == 'ffmpeg_copy' ? '2D · FFmpeg lossless' : BD3D.profile(encoder(cfg))
     end
   end

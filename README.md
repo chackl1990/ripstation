@@ -93,6 +93,7 @@ RipStation detects the disc type and uses the output you selected for it. A chec
 | --- | --- | --- |
 | [Disc image](#iso-size-checks-and-failed-copies) | Windows Reader (default) or dd | One ISO with a configurable size check and automatic resume after network interruptions |
 | VCD or SVCD → MKV | FFmpeg | One MKV per video track, with the original audio and video |
+| Blu-ray, UHD or 3D Blu-ray → 2D MKV | [MKVToolNix Direct](#mkvtoolnix-direct) | Copy qualifying playlists directly with mkvmerge, preserving supported audio, subtitles and chapters |
 | DVD, Blu-ray or UHD Blu-ray → MKV | MakeMKV | One MKV per qualifying title, including episodes, without re-encoding |
 | DVD, Blu-ray, UHD or 3D Blu-ray → 2D MKV | [FFmpeg (Lossless)](#ffmpeg-for-2d-mkv) | Original video, audio, selectable subtitles and chapters for each supported title |
 | UHD Blu-ray with separate Dolby Vision layers → MKV | [FFmpeg (Lossless) and mkvmerge](docs/uhd-dolby-vision.md) | One Profile 7 video track with the base layer, enhancement layer and dynamic metadata |
@@ -432,7 +433,7 @@ Use **Jobs → Add jobs** for ISO files and for readable Blu-ray, 3D Blu-ray, UH
 ![Add jobs with a Blu-ray folder, a DVD folder and two ISO images on a NAS](wwwroot/screenshots/add-jobs.png)
 
 1. Browse or paste a path. Click **Add folder** to scan a collection. **Include subfolders** is on by default. The scan stops at each movie and skips directory junctions. You can also paste several paths, one per line. Each source appears once per selection. Open **Add jobs** again to queue another job for the same source.
-2. Click **Next** to review the selection. **Saved by disc type** keeps the configured output for ISO files. For folders, a saved ISO setting uses **2D MKV · MakeMKV** and the corresponding MKV destination. You can override the format for this batch with either direct FFmpeg mode or choose **3D MKV · Automatic** for side-by-side output from 3D sources. An explicit ISO output is available only for selections containing ISO files alone.
+2. Click **Next** to review the selection. **Saved by disc type** keeps the configured output for ISO files. For folders, a saved ISO setting uses **2D MKV · MakeMKV** and the corresponding MKV destination. You can override the format for this batch with **MKVToolNix Direct** for Blu-rays or either direct FFmpeg mode or choose **3D MKV · Automatic** for side-by-side output from 3D sources. An explicit ISO output is available only for selections containing ISO files alone.
 3. Check the destination, minimum length and the 2D or 3D profile. Click **Add to queue**. For each job, use **Find movie** to [search IMDb](#choose-a-movie-before-or-during-a-rip) or **Edit title** to enter a name and preview it for Windows. The title stays with that job across restarts and requeues, even if several jobs use the same source.
 
 ![Job settings with a shared output format and minimum title length](wwwroot/screenshots/job-settings.png)
@@ -551,7 +552,7 @@ The clock starts fresh when the operation changes. An ISO uses the copied fracti
 | Setting | Default | Jobs that share this limit |
 | --- | ---: | --- |
 | **Maximum concurrent encode jobs** | 1 | Compressed 2D video, 3D side-by-side video and their quality tests, on CPU or GPU |
-| **Maximum concurrent copy jobs** | 4 | ISO imaging with either reader, MakeMKV, FFmpeg lossless copies, VCD and SVCD, audio and mixed-mode CDs including track conversion |
+| **Maximum concurrent copy jobs** | 4 | ISO imaging with either reader, MakeMKV, MKVToolNix Direct, FFmpeg lossless copies, VCD and SVCD, audio and mixed-mode CDs including track conversion |
 
 **Jobs → All sources** shows active jobs against each limit, including work started outside the queue. Click the counts to edit the limits. With the defaults, a 3D encode can run alongside two ISO copies, a MakeMKV job and an audio CD. A compressed 2D job then waits for the 3D encode to finish. Raising a limit allows waiting work to start. Lowering a limit leaves active jobs running.
 
@@ -729,6 +730,30 @@ For MakeMKV and video CD jobs, RipStation checks the exit code, title count and 
 
 </details>
 
+#### MKVToolNix Direct
+
+<details>
+<summary>Copy Blu-ray playlists directly to MKV</summary>
+
+Choose **MKVToolNix Direct** under **Settings → Destinations** or override the format in **Jobs**. This option uses a copy slot and works with readable Blu-ray and UHD sources, including mounted images and BDMV folders. On 3D Blu-rays it saves the 2D base view. DVDs use the other output modes.
+
+RipStation applies the minimum title length and playlist selection, probes the source with FFprobe and checks the clip sequence and tracks with mkvmerge. It passes the selected MPLS directly to mkvmerge without re-encoding. A rejected playlist or muxing warning stops that title. Direct mode never switches readers or stages a second copy. For repeated reads of damaged areas or temporary Dolby Vision playlist preparation, choose **FFmpeg (Lossless)** instead.
+
+</details>
+
+#### Video timing report
+
+<details>
+<summary>Check audio timing and investigate missing or unusually long frames</summary>
+
+After a full MKV job, FFprobe reads each saved MKV once more, including over the network for NAS destinations. This applies to all MKV extraction modes except test clips. Open **Video report** from the drive, **Jobs** or **History**. The report remains available through the history after ejecting the disc. The destination folder also contains `VideoRipVerificationReport.txt`.
+
+- Compare **Audio minus video** at the start and end of each title. A positive offset means the audio starts or ends later. **Change** measures how much the offset shifted over the title.
+- **Review** flags offsets or changes over 80 ms, missing timing data and discontinuities over 8 ms. The report lists gaps and overlaps above 2.5 ms, plus frames lasting more than 1.5 times the nominal frame duration. It gives the first 200 events per track, the total count and the largest deviation.
+- Play the title around the reported times and check the job log. Intentional edits, still frames and audio padding can explain warnings. A smooth timeline cannot prove lip sync or rule out lost content. Timing warnings alone do not discard the MKV.
+
+</details>
+
 #### FFmpeg for 2D MKV
 
 <details>
@@ -761,7 +786,7 @@ Choose **MKV · FFmpeg (Compressed)** to re-encode only the video. Under **FFmpe
 <details>
 <summary>Choose an output for a 3D source</summary>
 
-Under **Settings → Destinations → 3D Blu-ray**, choose **ISO**, **2D MKV · MakeMKV**, either [2D FFmpeg mode](#ffmpeg-for-2d-mkv) or **3D MKV · Automatic**. All 2D choices use the base view and the regular **Blu-ray MKV** destination. Save the settings before inserting the disc or mounting the image.
+Under **Settings → Destinations → 3D Blu-ray**, choose **ISO**, **2D MKV · MakeMKV**, **2D MKV · MKVToolNix Direct**, either [2D FFmpeg mode](#ffmpeg-for-2d-mkv) or **3D MKV · Automatic**. All 2D choices use the base view and the regular **Blu-ray MKV** destination. Save the settings before inserting the disc or mounting the image.
 
 Older settings, backups and waiting ISO jobs that used a separate desktop encoder now use automatic 3D MKV encoding with their saved destination, layout, codec and quality.
 

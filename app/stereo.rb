@@ -131,6 +131,7 @@ module RipStation
       target = finish_output(@partial, target) do |title|
         prefix = title
         Output.name_titles(@partial, title, tag: tag)
+        verify_video_folder(@partial)
       end
       summary = []
       summary << "#{verified} verified #{kind} #{verified == 1 ? 'title' : 'titles'}" if verified.positive?

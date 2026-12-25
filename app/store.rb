@@ -137,7 +137,8 @@ module RipStation
       valid_formats = s['video_formats'].all? do |kind, format|
         (VIDEO_TYPES.include?(kind) && %w[iso mkv].include?(format)) ||
           (kind == 'bluray_3d' && format == 'mkv_2d') ||
-          (Video2D::TYPES.include?(kind) && Video2D::MODES.include?(format))
+          (Video2D::TYPES.include?(kind) && Video2D::MODES.include?(format) &&
+           (format != 'mkvmerge' || Video2D::DIRECT_TYPES.include?(kind)))
       end
       raise Problem, 'Invalid video format' unless valid_formats
       s['video_formats'] = DEFAULTS['video_formats'].merge(s['video_formats'])
@@ -211,15 +212,15 @@ module RipStation
     end
 
     def mkv?(cfg, disc)
-      cfg.dig('video_formats', disc[:kind]) == 'mkv' || base_view?(cfg, disc) || ffmpeg_2d?(cfg, disc)
+      cfg.dig('video_formats', disc[:kind]) == 'mkv' || base_view?(cfg, disc) || playlist_2d?(cfg, disc)
     end
 
-    def ffmpeg_2d?(cfg, disc)
+    def playlist_2d?(cfg, disc)
       Video2D::MODES.include?(cfg.dig('video_formats', disc[:kind]))
     end
 
     def base_view?(cfg, disc)
-      disc[:kind] == 'bluray_3d' && (cfg.dig('video_formats', 'bluray_3d') == 'mkv_2d' || ffmpeg_2d?(cfg, disc))
+      disc[:kind] == 'bluray_3d' && (cfg.dig('video_formats', 'bluray_3d') == 'mkv_2d' || playlist_2d?(cfg, disc))
     end
 
     def encode_2d?(cfg, disc)
@@ -382,9 +383,9 @@ module RipStation
         letter = job[:drive]
         # Older records only identified the source by its drive letter.
         next unless job.fetch(:drive_rip, true) && /\A[A-Z]\z/.match?(letter)
-        next unless job[:log_id] || job[:report_id]
+        next unless job[:log_id] || job[:report_id] || job[:video_report_id]
         next if pending && !pending.delete(letter)
-        item = job.slice(:drive, :time, :label, :display_title, :state, :kind, :report_id,
+        item = job.slice(:drive, :time, :label, :display_title, :state, :kind, :report_id, :video_report_id,
                          :audio_warning, :size_warning, :stereo_warning, :video_errors, :video_incomplete)
         item[:video_incomplete] = true if job[:video_errors] && job[:message].to_s.include?('.incomplete.mkv')
         id = job[:log_id]
@@ -457,6 +458,7 @@ module RipStation
     def record(row)
       # Report handles never resolve a path supplied by a browser or backup.
       row = row.merge(report_id: row[:job_id] || SecureRandom.hex(12)) if row[:audio_report]
+      row = row.merge(video_report_id: row[:job_id] || SecureRandom.hex(12)) if row[:video_report]
       add(@jobs, row)
       @counts[row[:state]] += 1
     end

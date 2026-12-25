@@ -35,7 +35,7 @@ module RipStation
       @dir = Targets.directory(@cfg, @disc)
       FileUtils.mkdir_p(@dir)
       check!
-      return video if Targets.mkv?(@cfg, @disc)
+      return video_with_report if Targets.mkv?(@cfg, @disc)
       %w[audio mixed].include?(@disc[:kind]) ? audio : iso
     rescue SystemCallError, Problem => e
       # Never retry the entire disc after a final rename or move failed.
@@ -98,7 +98,7 @@ module RipStation
 
     # Drain both pipes while the child is alive. Never wait for a newline:
     # dd and CUETools overwrite progress lines with carriage returns.
-    def execute(argv, dir, quiet: false, error_text: nil, capture: 16_384, stereo: false, video_profile: nil, source: nil)
+    def execute(argv, dir, quiet: false, error_text: nil, capture: 16_384, stereo: false, video_profile: nil, source: nil, lines: nil)
       windows_reader = argv[1] == WINDOWS_ISO_READER
       program = windows_reader ? 'Windows Reader' : File.basename(argv.first)
       if @job_log && argv.first == @tools[:ffmpeg] && argv.include?('-xerror')
@@ -121,6 +121,10 @@ module RipStation
         source ? source.start(stdin) : stdin.close
         reader = Thread.new do
           io.binmode
+          if lines
+            io.each_line(8192) { |line| lines.call(line) }
+            next
+          end
           loop do
             chunk = io.readpartial(4096)
             data = output + (ffmpeg ? ffmpeg.feed(chunk) : chunk)

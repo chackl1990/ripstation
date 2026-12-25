@@ -5,6 +5,7 @@ require_relative 'bd3d'
 require_relative 'preview'
 require_relative 'stereo'
 require_relative 'ffmpeg_video'
+require_relative 'video_verification'
 
 module RipStation
   # Stage the whole set of titles alongside the final directory. A failed
@@ -13,10 +14,11 @@ module RipStation
     include Preview
     include Stereo
     include FFmpegVideo
+    include VideoReports
 
     def video
       raise Problem, 'Invalid source drive' unless @disc[:folder] || @disc[:letter].to_s.match?(/\A[A-Z]\z/)
-      return ffmpeg_video if Targets.ffmpeg_2d?(@cfg, @disc)
+      return ffmpeg_video if Targets.playlist_2d?(@cfg, @disc)
       return preview if Targets.preview?(@cfg, @disc)
       return full_stereo if @disc[:kind] == 'bluray_3d' && !Targets.base_view?(@cfg, @disc)
 
@@ -50,6 +52,7 @@ module RipStation
           prefix = title
           Output.name_titles(@partial, title)
         end
+        verify_video_folder(@partial)
       end
       titles = "#{files.size} #{files.one? ? 'title' : 'titles'}"
       source = @disc[:kind] == 'vcd' ? 'FFmpeg' : 'MakeMKV'

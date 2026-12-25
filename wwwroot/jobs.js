@@ -1,9 +1,9 @@
-import { $, api, button, dialog, esc, heading, icon, notice, rename, textLogButton, driveRip, incompleteVideo, timeLeft, types, sourceLabel } from './app.js'
+import { $, api, button, dialog, esc, heading, icon, notice, rename, videoReportButton, textLogButton, driveRip, incompleteVideo, timeLeft, types, sourceLabel } from './app.js'
 import { mountImage, bindPath } from './iso.js'
 import { findMovie, movieTypes, syncMovie } from './movies.js'
 import { stereoFields, bindStereo, stereoSummary } from './stereo.js'
 
-const modes = {auto:'Saved by disc type', iso:'ISO', mkv:'2D MKV · MakeMKV', ffmpeg_copy:'2D MKV · FFmpeg (Lossless)',
+const modes = {auto:'Saved by disc type', mkvmerge:'2D MKV · MKVToolNix Direct', iso:'ISO', mkv:'2D MKV · MakeMKV', ffmpeg_copy:'2D MKV · FFmpeg (Lossless)',
   ffmpeg_encode:'2D MKV · FFmpeg (Compressed)', sbs:'3D MKV · Automatic'}
 const finished = ['failed','completed','cancelled','skipped']
 const control = (action, label, glyph, style='default', disabled=false) =>
@@ -131,7 +131,7 @@ function jobRow(job,queue,pending) {
       <div class="sub">${esc(profile)}</div>
       ${job.path || opts.destination ? `<div class="iso-name sub">→ ${esc(job.path || opts.destination)}</div>` : ''}</div>
     <div><div class="actions"><span class="tag dot ${job.stereo_warning?'amber':esc(state)}">${incompleteVideo(job)?'Incomplete':job.video_errors?'Completed with errors':job.stereo_warning?'Completed with warnings':esc(state[0].toUpperCase()+state.slice(1))}</span>
-      ${letter?`<a href="#dashboard">${esc(sourceLabel(letter))}</a>`:''}${textLogButton(job.log_id)}</div>
+      ${letter?`<a href="#dashboard">${esc(sourceLabel(letter))}</a>`:''}${textLogButton(job.log_id)}${videoReportButton(job)}</div>
       ${status ? `<div class="sub iso-name mt-1">${esc(status)}</div>` : ''}
       ${state==='running'?`<div class="progress" role="progressbar" aria-label="Job progress" aria-valuenow="${progress}"><div class="progress-bar" style="width:${progress}%"></div></div>`:''}
       ${movie?`<div class="actions mt-2">${control('find-movie',movie.media_title?'Change movie':'Find movie','search')}
@@ -144,6 +144,7 @@ function optionsDialog(queue,sources,job,series=false,drive=null) {
   const folders = sources.filter(item=>item.folder_kind)
   const formats = series || job?.series ? {sbs:modes.sbs,ffmpeg_encode:modes.ffmpeg_encode} : {...modes}
   if (folders.length) delete formats.iso
+  if ((drive && !drive.kind?.startsWith('bluray_')) || folders.some(item=>!item.folder_kind.startsWith('bluray_'))) delete formats.mkvmerge
   if ((drive && drive.kind!=='bluray_3d') || folders.some(item=>item.folder_kind!=='bluray_3d')) delete formats.sbs
   const summary = folders.length ? `${folders.length} disc folder${folders.length===1?'':'s'}` : ''
   const images = paths.length - folders.length

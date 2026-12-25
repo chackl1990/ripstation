@@ -69,6 +69,30 @@ module VideoDiscFixture
     File.binwrite(File.join(dir, format('%05d.mpls', id)), header + [body.size].pack('N') + body + [marks.size].pack('N') + marks)
   end
 
+  def check_direct(tools, root)
+    stream = File.join(root, 'BDMV', 'STREAM', '00000.m2ts')
+    FileUtils.mkdir_p(File.dirname(stream))
+    File.binwrite(File.join(root, 'BDMV', 'index.bdmv'), 'INDX0200')
+    system(tools[:ffmpeg], '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=24:duration=12',
+           '-f', 'lavfi', '-i', 'anullsrc=r=48000:d=12', '-c:v', 'libx264', '-preset', 'ultrafast',
+           '-g', '24', '-c:a', 'ac3', '-f', 'mpegts', '-mpegts_m2ts_mode', '1', stream, exception: true)
+    disc = { kind: 'bluray_video', folder: root, root: root, label: 'Sample', letter: 'Folder1' }
+    cfg = RipStation::DEFAULTS.merge('paths' => { 'bluray_video_mkv' => root }, 'min_minutes' => 0,
+                                     'video_formats' => { 'bluray_video' => 'mkvmerge' })
+    log = []
+    worker = RipStation::Task.new(tools, disc, cfg, -> { false }, ->(msg) { log << msg }) { |_| }
+    video = worker.video_info(root, ['-i', stream]).fetch('streams').first
+    start = (Float(video.fetch('start_time')) * RipStation::BlurayIndex::CLOCK).round
+    playlist(root, 1, ['00000'], start: start, seconds: 12, chapters: [0, 6], languages: { 0x1100 => 'eng' })
+    result = worker.run
+    text = File.read(File.join(result.fetch(:path), 'VideoRipVerificationReport.txt'), encoding: 'UTF-8')
+    unless result[:video_report].lines.map(&:chomp) == text.lines.map(&:chomp) && text.include?('Sample_t00.mkv') &&
+           text.include?('ac3') && text.include?('Chapters  2') && log.include?('MKVToolNix Direct · 00001.mpls')
+      raise "Direct mux verification failed #{text}"
+    end
+    result
+  end
+
   def run(tools, root, sample)
     stream = File.join(root, 'BDMV', 'STREAM', '00000.m2ts')
     FileUtils.mkdir_p(File.dirname(stream))
@@ -79,7 +103,7 @@ module VideoDiscFixture
     video = task.video_info(root, ['-i', stream]).fetch('streams').first
     start = (Float(video.fetch('start_time')) * RipStation::BlurayIndex::CLOCK).round
     playlist(root, 1, ['00000'], start: start, seconds: 3, chapters: [0, 2], languages: SparsePGS::LANGUAGES)
-    RipStation::Video2D::MODES.map do |mode|
+    %w[ffmpeg_copy ffmpeg_encode].map do |mode|
       opts = cfg.merge('video_formats' => { 'bluray_video' => mode }, 'video2d_test' => mode == 'ffmpeg_encode')
       worker = RipStation::Task.new(tools, disc, opts, -> { false }, ->(msg) { warn msg if msg.start_with?('Failed') }) { |_| }
       result = worker.run
@@ -239,7 +263,7 @@ module VideoDiscFixture
     raise 'Incomplete packet report' unless report.include?('10/10 rereads') && report.include?('Discarded by FFmpeg')
     files = Dir.children(result.fetch(:path)).sort
     unless result[:video_errors] && result[:video_incomplete] && titles.snapshot.map { |t| t[:incomplete] } == [nil, true, nil] &&
-           files == %w[Sample_t00.mkv Sample_t01.incomplete.mkv Sample_t02.mkv] &&
+           files == %w[Sample_t00.mkv Sample_t01.incomplete.mkv Sample_t02.mkv VideoRipVerificationReport.txt] &&
            titles.snapshot.map { |row| row[:state] } == %w[damaged damaged completed] &&
            result[:message].include?('First error in stream 0') && result[:percent].between?(74, 76)
       raise "Unexpected recovery result: #{result} · #{files} · #{titles.snapshot}"

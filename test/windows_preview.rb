@@ -231,6 +231,7 @@ repairs.retry_tool('mkvmerge')
 Timeout.timeout(240) { sleep 0.1 while repairs.status[:mkvmerge] == 'repairing' }
 raise journal.recent.map { |e| e[:message] }.join(' / ') unless repairs.status[:mkvmerge] == 'installed'
 puts 'Verified MKVToolNix repair from the station process'
+Dir.mktmpdir("Direct MKV ", stage) { |root| VideoDiscFixture.check_direct(tools, root) }
 Dir.mktmpdir('UHD segments ', stage) do |root|
   VideoDiscFixture.check_staging(tools, root)
   task = Task.new(tools, {}, DEFAULTS, -> { false }, ->(msg) { puts msg })

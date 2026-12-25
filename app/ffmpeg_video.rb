@@ -132,7 +132,7 @@ module RipStation
       unless @disc[:kind] == 'bluray_uhd' && video['id'].to_s.to_i(16) == 0x1011
         raise Problem, "Unsupported extra video streams · #{details}"
       end
-      unless @cfg.dig('video_formats', @disc[:kind]) == 'ffmpeg_copy'
+      unless %w[ffmpeg_copy mkvmerge].include?(@cfg.dig('video_formats', @disc[:kind]))
         raise Problem, 'Extra UHD video streams require FFmpeg (Lossless)'
       end
       secondary, layers = others.partition do |s|
@@ -195,7 +195,11 @@ module RipStation
         color = VideoColor.new(video)
         color.read_frames(video_info(dir, plan.input, frames: video.fetch('index'))) if color.inspect_frames?
         with_title_file(file) do
-          if layout.layer
+          direct = @cfg.dig('video_formats', @disc[:kind]) == 'mkvmerge'
+          if direct
+            direct_playlist(dir, plan, file, report, marks, layout)
+            errors = { count: 0 }
+          elsif layout.layer
             merge_dolby_vision(dir, plan, file, report, marks, layout)
           else
             source = video_reader(plan, layout) unless limit || @video_profile

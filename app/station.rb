@@ -92,7 +92,7 @@ module RipStation
       @lock.synchronize do
         last_rips = @journal.drive_rips(letters: @states.keys).to_h { |job| [job[:drive], job] }
         drives = live_drives.values.map do |d|
-          row = d.except(:audio_report, :album_lookup, :detected_title, :edited_title, :late_rename,
+          row = d.except(:audio_report, :video_report, :album_lookup, :detected_title, :edited_title, :late_rename,
                          :disc_key, :removed_test, :movie_search, :stereo_titles)
           row[:playlists] = d[:stereo_titles].snapshot if d[:stereo_titles]
           last = last_rips[d[:letter]]
@@ -133,6 +133,12 @@ module RipStation
         end
         yield row[:stereo_titles]
       end
+    end
+
+    def video_report(id)
+      row = @journal.jobs.find { |job| job[:video_report_id] == id }
+      raise Problem, 'Video report unavailable' unless row && row[:video_report]
+      { text: row[:video_report] }
     end
 
     def audio_report(id)
@@ -466,6 +472,7 @@ module RipStation
         reports = @journal.jobs.map { |job| job[:report_id] }
         @states.each_value do |d|
           d.delete(:job_id) if d[:state] == 'completed' && !ids.include?(d[:job_id])
+          d.delete(:video_report_id) unless d[:job_id]
           unless d[:state] == 'running' || reports.include?(d[:report_id])
             d.delete(:report_id)
             d.delete(:audio_report)
@@ -806,9 +813,10 @@ module RipStation
                  mkv: Targets.mkv?(settings, disc), preview: Targets.preview?(settings, disc))
       row[:base_view] = true if Targets.base_view?(settings, disc)
       row[:stereo_profile] = BD3D.profile(settings) if Targets.encode_3d?(settings, disc)
-      flat = Targets.ffmpeg_2d?(settings, disc)
+      flat = Targets.playlist_2d?(settings, disc)
       row[:stereo_profile] = Video2D.profile(settings, disc) if flat
       row[:test_minutes] = settings[flat ? 'video2d_test_minutes' : 'bd3d_test_minutes'] if row[:preview]
+      row.delete(:video_report_id)
       row.merge!(job_id: SecureRandom.hex(12), suffix: Output.suffix(settings, disc))
       row[:log_id] = "#{letter}-#{SecureRandom.hex(12)}"
       disc = disc.merge(log_id: row[:log_id])
@@ -908,7 +916,7 @@ module RipStation
       source = disc[:folder] || disc[:image_path] || disc[:model]
       job_log.write("#{location} · #{disc[:kind]} · #{source} · #{job_log.id}")
       job_log.write(BD3D.profile(cfg)) if Targets.encode_3d?(cfg, disc)
-      job_log.write(Video2D.profile(cfg, disc)) if Targets.ffmpeg_2d?(cfg, disc)
+      job_log.write(Video2D.profile(cfg, disc)) if Targets.playlist_2d?(cfg, disc)
       log.call("Started #{disc[:label]}")
       preview = Targets.preview?(cfg, disc)
       attempt = 0
@@ -956,6 +964,8 @@ module RipStation
         apply_late_rename(row, result) if row.delete(:late_rename) && success && result[:path]
         result.delete(:title_prefix)
         result.delete(:title_tag)
+        video_report = result.delete(:video_report)
+        row[:video_report_id] = row[:job_id] if video_report
         row.merge!(result).merge!(speed: 0, eta: nil, phase: nil)
         row.delete(:imdb_matches)
         row.delete(:publishing)
@@ -971,6 +981,7 @@ module RipStation
         job_log.write([outcome, row[:message], row[:path]].compact.join(' · '))
         job = row.slice(:log_id, :label, :display_title, :kind, :state, :message, :path, :bytes, :size,
                         :size_warning, :stereo_warning, :video_errors, :video_incomplete, :audio_report, :audio_warning)
+        job[:video_report] = video_report if video_report
         job[:drive_rip] = !disc[:batch_id] && !disc[:folder] && !disc[:mounted]
         job.merge!(row.slice(:job_id, :suffix, :suggestions)) if row[:job_id]
         @journal.finish(job.merge(
