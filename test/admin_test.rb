@@ -38,6 +38,35 @@ class AdminTest < Minitest::Test
     FileUtils.remove_entry(@dir)
   end
 
+  def test_locked_session_retries_only_a_confirmed_1271_and_only_once
+    start_web
+    @station.define_singleton_method(:demo) { false }
+    @station.settings.save('power' => true)
+    calls = []
+    replies = []
+    @web.define_singleton_method(:run_power) do |*args|
+      calls << args
+      replies.shift || raise('Unexpected power request')
+    end
+    locked = ["Der Computer ist gesperrt.(1271)\r\n", 247]
+    replies.push(locked, ['', 0])
+    @web.send(:power, 'shutdown')
+    assert_equal [%w[/s], %w[/s /f]], calls
+    assert_includes @station.journal.recent.first[:message], '1271'
+    calls.clear
+    replies.push(['', 1271], locked)
+    error = assert_raises(Problem) { @web.send(:power, 'reboot') }
+    assert_includes error.message, 'Restart with /f failed'
+    assert_equal [%w[/r], %w[/r /f]], calls
+    calls.clear
+    replies.push(['Unrelated error (247)', 247], ['Other error (1271)', 5])
+    2.times { assert_raises(Problem) { @web.send(:power, 'shutdown') } }
+    @station.settings.save('power' => true, 'force_if_locked' => false)
+    replies << locked
+    assert_raises(Problem) { @web.send(:power, 'shutdown') }
+    assert_equal [%w[/s], %w[/s], %w[/s]], calls
+  end
+
   def test_failed_power_action_reports_windows_error_and_allows_retry
     start_web
     client = AdminClient.setup(@web)

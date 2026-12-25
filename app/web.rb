@@ -497,8 +497,19 @@ module RipStation
     def power(action)
       raise Problem, 'Power controls disabled' if @station.demo || !@station.settings.current['power']
       label = action == 'shutdown' ? 'Shutdown' : 'Restart'
-      output, code = run_power(action == 'shutdown' ? '/s' : '/r')
+      flag = action == 'shutdown' ? '/s' : '/r'
+      output, code = run_power(flag)
       return if code == 0
+
+      # Ruby can expose only the low byte of Windows error 1271 (247).
+      # Never force on exit 247 alone. Require the full code in the diagnostic.
+      locked = code == 1271 || (code == 247 && output.match?(/\(1271\)\s*\z/))
+      if locked && @station.settings.current.values_at('power', 'force_if_locked').all?
+        @station.journal.log("#{label} blocked by locked Windows session (1271) · Retrying once with /f", nil, 'warning')
+        label += ' with /f'
+        output, code = run_power(flag, '/f')
+        return if code == 0
+      end
 
       hint = case code
              when 5, 1314 then 'Check the “Shut down the system” right for the Windows account running RipStation.'
@@ -512,9 +523,9 @@ module RipStation
       raise Problem, "#{label} could not start shutdown.exe · #{e.message}"
     end
 
-    def run_power(flag)
+    def run_power(flag, *options)
       exe = File.join(ENV.fetch('SystemRoot'), 'System32', 'shutdown.exe')
-      output, status = Open3.capture2e(exe, flag, '/t', '0', binmode: true)
+      output, status = Open3.capture2e(exe, flag, *options, '/t', '0', binmode: true)
       output.force_encoding('UTF-8')
       unless output.valid_encoding?
         encoding = begin

@@ -149,6 +149,8 @@ export async function settings(activeTab) {
           ${field('hosts','Additional hostnames (comma separated)',restricted+' placeholder="ripstation.home"')}
           ${field('port','HTTP port','type="number" min="1024" max="65535" required '+restricted)}
           ${toggle('power','Allow shutdown and reboot from the dashboard',restricted)}
+          ${toggle('force_if_locked','Force shutdown or restart if Windows is locked',restricted)}
+          <p class="form-hint">Only after Windows error 1271, RipStation retries once with /f. This also applies after jobs finish. Apps may lose unsaved work.</p>
           <p class="form-hint">Edit these options on localhost. Changes to network access, hostnames or the port require a restart. Simulation always stays local.</p>
           <div class="rowline"><h3>Sign-in protection</h3>
             <a class="btn btn-default btn-sm" href="#logins">${icon('history')}Login log</a></div>

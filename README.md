@@ -934,7 +934,9 @@ Puma runs inside the station process with up to 24 request threads. All browser 
 
 Only the local interface can enable or disable power controls. Once enabled, the dashboard offers shutdown, reboot and shutdown after current jobs, each with confirmation. Scheduled shutdown waits for jobs to finish even if some fail. The fullscreen button uses the browser's fullscreen mode.
 
-If Windows refuses a power action, check the station log for the `shutdown.exe` exit code and Windows message. Direct requests also show the error in the dashboard. RipStation checks its own Windows session and reports whether its security token includes SeShutdownPrivilege. This check does not enable any privileges. For exit code 5 or 1314, run `whoami /priv | findstr /i SeShutdownPrivilege` in the same Windows account as RipStation. A listed but disabled privilege is normal. If the line is missing, check the **Shut down the system** user right with your administrator. RipStation does not force applications to close or retry power actions automatically.
+If Windows refuses a power action, check the station log for the `shutdown.exe` exit code and Windows message. Direct requests also show the error in the dashboard. RipStation checks its own Windows session and reports whether its security token includes SeShutdownPrivilege. This check does not enable any privileges. For exit code 5 or 1314, run `whoami /priv | findstr /i SeShutdownPrivilege` in the same Windows account as RipStation. A listed but disabled privilege is normal. If the line is missing, check the **Shut down the system** user right with your administrator.
+
+**Force shutdown or restart if Windows is locked** is enabled by default under **Settings → Network & power** on the station PC. RipStation tries a normal shutdown or restart first. Only if Windows reports a locked session (1271) does it log a warning and retry once with `/f`. This includes shutdown after jobs finish. **Applications may lose unsaved work.** Disable this option to leave the PC running when Windows refuses the normal request.
 
 </details>
 

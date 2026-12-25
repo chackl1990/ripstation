@@ -750,7 +750,9 @@ async function handle(btn) {
       ${button('simulate','Insert disc','disc','primary',`data-letter="${drive}"`)}`)
   }
   if (Object.hasOwn(confirmations,action) && !(action==='drain' && status.drain)) {
-    return dialog('Confirm action',`<p>${confirmations[action]}</p><div class="actions">${button('close','Back','arrow-left')}
+    const warning = status.force_if_locked && ['shutdown','reboot','drain'].includes(action)
+      ? '<p class="amber">If Windows is locked, RipStation may force apps to close. Unsaved work may be lost.</p>' : ''
+    return dialog('Confirm action',`<p>${confirmations[action]}</p>${warning}<div class="actions">${button('close','Back','arrow-left')}
       ${button('confirm','Confirm','check','primary',`data-confirm="${action}" data-letter="${drive || ''}"`)}</div>`)
   }
   const command = btn.dataset.confirm || (action === 'simulate' ? 'insert' : action)

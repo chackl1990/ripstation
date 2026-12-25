@@ -108,6 +108,7 @@ module RipStation
         end
         { drives: drives, paused: @paused, drain: @drain, demo: @demo,
           name: @settings.current['name'], power: @settings.current['power'] && !@demo,
+          force_if_locked: @settings.current['force_if_locked'],
           counts: @journal.counts, events: @journal.recent.take(8) }
       end
     end

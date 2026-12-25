@@ -42,7 +42,7 @@ module RipStation
       end
       # Some backups predate update preferences but carry the same 0.0.1 version.
       newer += %w[update_mode update_source max_encode_jobs max_copy_jobs bd3d_test_minutes]
-      newer += %w[trusted_proxies login_whitelist bd3d_memory_gb]
+      newer += %w[force_if_locked trusted_proxies login_whitelist bd3d_memory_gb]
       newer += Video2D::OPTIONS.keys
       newer += %w[iso_reader iso_min_percent uhd_stage_playlist]
       # Backups made before hardware encoding describe a CPU encode.

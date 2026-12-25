@@ -38,7 +38,7 @@ module RipStation
     'audio_speed_methods' => {}.freeze, 'audio_options' => AudioEncoding::DEFAULTS,
     **Video2D::OPTIONS, 'uhd_stage_playlist' => true,
     'max_copy_jobs' => 4, 'max_encode_jobs' => 1,
-    'retries' => 1, 'timeout' => 300, 'keep_partial' => false, 'power' => false,
+    'retries' => 1, 'timeout' => 300, 'keep_partial' => false, 'power' => false, 'force_if_locked' => true,
     'iso_reader' => 'windows', 'accept_short_iso' => true, 'iso_min_percent' => 95.0, 'keep_failed_iso' => false,
     'monitored_processes' => [].freeze, 'retention' => 30,
     'update_mode' => 'notify', 'update_source' => 'release'
@@ -47,7 +47,7 @@ module RipStation
   class Settings
     MAX_BYTES = 512 * 1024 # Includes paths and arguments for up to 32 programs.
     RETIRED_FIELDS = %w[diagnostics log_path].freeze
-    LOCAL_ONLY = %w[lan hosts trusted_proxies port power movie_naming].freeze
+    LOCAL_ONLY = %w[lan hosts trusted_proxies port power force_if_locked movie_naming].freeze
 
     def initialize(home, &process_paths)
       @process_paths = process_paths
