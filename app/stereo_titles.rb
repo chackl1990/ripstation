@@ -6,7 +6,7 @@ module RipStation
   class StereoTitles
     class Skip < StandardError; end
 
-    def initialize(plans, excluded, timing: nil)
+    def initialize(plans, excluded, timing: nil, review: nil)
       @lock = Mutex.new
       @timing = timing
       @plans = plans
@@ -14,7 +14,8 @@ module RipStation
         [plan.title, { name: plan.title, seconds: plan.seconds, chapters: plan.chapters.size,
                        segments: plan.segments, state: 'pending', selected: true }]
       end
-      @excluded = excluded
+      @excluded = excluded.map(&:dup)
+      review&.annotate(@titles, @excluded)
     end
 
     def snapshot

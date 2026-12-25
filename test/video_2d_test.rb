@@ -98,6 +98,51 @@ class Video2DTest < Minitest::Test
     end
   end
 
+  def test_native_libbluray_movie_menu_and_short_clips
+    skip 'Install bd_list_titles for native review' unless Gem.win_platform? || ENV['CI'] ||
+      ENV.fetch('PATH').split(File::PATH_SEPARATOR).any? { |path| File.executable?(File.join(path, 'bd_list_titles')) }
+    assert VideoDiscFixture.check_playlist_review
+  end
+
+  def test_libbluray_index_is_not_a_playlist_number
+    output = "Main title: 2\r\nindex: 1 duration: 00:20:00 (playlist: 00002.mpls)\r\n" \
+             "index: 2 duration: 01:00:00 (playlist: 00000.mpls)\r\n"
+    names, main = PlaylistReview.parse(output)
+    assert_equal '00000.mpls', main
+    assert_includes names, '00002.mpls'
+    assert_raises(Problem) { PlaylistReview.parse(output.sub('title: 2', 'title: 9')) }
+    assert_raises(Problem) { PlaylistReview.parse('') }
+  end
+
+  def test_review_never_drops_an_episode_or_reinstates_a_loop
+    [0, 1, 2].each { |i| VideoDiscFixture.playlist(@root, i, [format('%05d', [i, 1].min)], start: 0, seconds: 1200) }
+    VideoDiscFixture.playlist(@root, 3, ['00003'] * 8, start: 0, seconds: 120)
+    review = PlaylistReview.new(-> { false }, ->(_) {})
+    def review.scan = "Main title: 1\nindex: 1 (playlist: 00003.mpls)\nindex: 2 (playlist: 00000.mpls)\n"
+    excluded = []
+    plans = DiscTitles.new(@disc, -> { false }, review: review).plans(10, excluded) { |_| }
+    titles = StereoTitles.new(plans, excluded, timing: :copy_2d, review: review)
+    rows = titles.snapshot
+    assert_equal %w[pending pending duplicate loop], rows.map { |r| r[:state] }
+    assert_equal [nil, true, nil, true], rows.map { |r| r[:review] }
+    assert_equal 2400, titles.remaining[:seconds]
+    assert rows[1][:selected]
+    assert_raises(Problem) { titles.select('00003.mpls', true) }
+    assert_equal 1, excluded.size
+  end
+
+  def test_review_failure_is_advisory_but_cancel_propagates
+    messages = []
+    cancelled = false
+    review = PlaylistReview.new(-> { cancelled }, messages.method(:<<), tool: File.join(@root, 'absent'))
+    review.capture('00000.mpls', 'MPLS')
+    review.annotate({}, [])
+    assert_match(/review unavailable/, messages.last)
+    review.capture('00000.mpls', 'MPLS')
+    cancelled = true
+    assert_raises(Cancelled) { review.annotate({}, []) }
+  end
+
   def test_unique_titles_loop_detection_and_multiple_segments
     [%w[00001 00002], %w[00001 00002], %w[00001 00003], %w[00001 00002] * 3, ['00090']].each_with_index do |ids, i|
       VideoDiscFixture.playlist(@root, i, ids, start: 45_000, seconds: 100)

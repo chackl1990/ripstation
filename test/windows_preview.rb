@@ -10,6 +10,8 @@ require_relative 'startup_scripts_fixture'
 
 include RipStation
 
+VideoDiscFixture.check_playlist_review
+
 # The live service can be unavailable. The filtering, year and naming
 # assertions use deterministic fixtures in the Ruby suite.
 begin

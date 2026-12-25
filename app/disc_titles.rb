@@ -10,10 +10,10 @@ module RipStation
       def segments = items.size
     end
 
-    def initialize(disc, cancel)
+    def initialize(disc, cancel, review: nil)
       @root = disc.fetch(:root)
       @dvd = disc[:kind] == 'dvd_video'
-      super(@root, cancel)
+      super(@root, cancel, review: review)
     end
 
     def plans(min_minutes, excluded, &log)
@@ -27,6 +27,7 @@ module RipStation
           next if !plan || plan.seconds < minimum
           key = [plan.items, plan.chapters, plan.languages]
           if seen[key]
+            @review&.omit(name, plan.seconds, plan.segments, 'duplicate', "Same as #{seen[key]}")
             log.call("Skipped #{name} · Duplicate of #{seen[key]}")
             next
           end
@@ -95,7 +96,10 @@ module RipStation
       seconds = items.sum { |_, _, a, b| b - a }.fdiv(CLOCK)
       # Short intros can change tracks or angles between clips. They are
       # outside the requested selection and must not count as failed titles.
-      return if seconds < minimum
+      if seconds < minimum
+        @review&.omit(name, seconds, items.size, 'short', "Minimum length · #{minimum / 60} min")
+        return
+      end
       raise Invalid, 'Multi-angle playlist' if primary.any? { |item| item.byte(10).anybits?(0x10) }
       languages = playlist_languages(primary)
       chapters = chapter_marks(data, items).map { |tick| tick.fdiv(CLOCK) }

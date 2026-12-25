@@ -1173,6 +1173,9 @@ def smoke(page):
 def check_playlists(page):
     rows = [dict(name=f"{n:05d}.mpls", seconds=3610, chapters=12, segments=3, state=state,
                  repetitions=3, selected=state=="pending") for n, state in enumerate(["loop", "running", "pending"])]
+    rows[1]["main_feature"] = True
+    rows[2]["review"] = True
+    rows.append(dict(name="00003.mpls", seconds=5, segments=1, state="short", description="Minimum length · 10 min"))
     job = "e"*24
     result = {}
 
@@ -1184,8 +1187,8 @@ def check_playlists(page):
 
     def choose(route):
         payload = route.request.post_data_json
-        assert payload == dict(id=job, name="00002.mpls", selected=not rows[-1]["selected"])
-        rows[-1]["selected"] = payload["selected"]
+        assert payload == dict(id=job, name="00002.mpls", selected=not rows[2]["selected"])
+        rows[2]["selected"] = payload["selected"]
         route.fulfill(json={"ok": True})
 
     def skip(route):
@@ -1200,6 +1203,10 @@ def check_playlists(page):
     page.reload()
     page.locator("[data-action=playlists]").click()
     expect(page.locator("#playlist-list")).to_contain_text("01:00:10")
+    for label in ["Main feature", "Menu loop · 3×", "Review", "Too short", "Minimum length · 10 min"]:
+        expect(page.locator("#playlist-list")).to_contain_text(label)
+    expect(page.locator("#playlist-list")).not_to_contain_text("undefined")
+    expect(page.get_by_label("Include 00003.mpls")).to_be_disabled()
     expect(page.get_by_label("Include 00000.mpls")).to_be_disabled()
     expect(page.get_by_label("Include 00001.mpls")).to_be_disabled()
     page.get_by_label("Include 00002.mpls").uncheck()

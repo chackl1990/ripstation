@@ -22,13 +22,15 @@ module RipStation
       target = File.join(@dir, Targets.clean(@disc[:label]) + Output.suffix(@cfg, @disc))
       @progress.call(phase: 'Reading video titles', path: target)
       excluded = []
-      plans = DiscTitles.new(@disc, @cancel).plans(test ? 0 : @cfg.fetch('min_minutes'), excluded, &@log)
+      review = PlaylistReview.new(@cancel, @log) unless test || @disc[:kind] == 'dvd_video'
+      index = DiscTitles.new(@disc, @cancel, review: review)
+      plans = index.plans(test ? 0 : @cfg.fetch('min_minutes'), excluded, &@log)
       if test
         plan = plans.max_by(&:seconds)
         raise EncoderError, "No supported 2D test title · #{excluded.first&.dig(:error) || 'Repeating titles'}" unless plan
         return video_test(plan, target)
       end
-      save_video_titles(plans, excluded, target, '2D', @video_label, timing: @video_timing) do |plan, file, report|
+      save_video_titles(plans, excluded, target, '2D', @video_label, timing: @video_timing, review: review) do |plan, file, report|
         save_2d_title(plan, file, report)
       end
     end

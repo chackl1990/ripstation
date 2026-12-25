@@ -5,6 +5,36 @@ require_relative 'sparse_pgs'
 module VideoDiscFixture
   module_function
 
+  # Synthetic movie, three short clips and a menu with and without its intro.
+  # No user files or video streams are needed on either CI runner.
+  def check_playlist_review
+    Dir.mktmpdir('BD titles ') do |dir|
+      playlist(dir, 42, ['00111'], start: 0, seconds: 7681.44, chapters: [0, 100, 1000])
+      [5, 41, 65].each_with_index do |length, i|
+        playlist(dir, i + 1, [format('%05d', i)], start: 0, seconds: length)
+      end
+      repeated = ['00113'] * 70
+      playlist(dir, 4, ['00112'] + repeated, start: 0, seconds: 60.04, overrides: { '00112' => { seconds: 75.04 } })
+      playlist(dir, 5, repeated, start: 0, seconds: 60.04)
+      cancel = -> { false }
+      messages = []
+      review = RipStation::PlaylistReview.new(cancel, messages.method(:<<))
+      index = RipStation::DiscTitles.new({ kind: 'bluray_uhd', root: dir }, cancel, review: review)
+      excluded = []
+      plans = index.plans(10, excluded) { |s| messages << s }
+      FileUtils.remove_entry(File.join(dir, 'BDMV')) # The second opinion must not read the disc again.
+      titles = RipStation::StereoTitles.new(plans, excluded, timing: :copy_2d, review: review)
+      rows = titles.snapshot
+      raise "Wrong playlist states #{rows}" unless rows.map { |r| r[:state] } == %w[short short short loop loop pending]
+      main = rows.select { |r| r[:main_feature] }
+      raise "Wrong libbluray result #{messages}" unless main.one? && main.first[:name] == '00042.mpls'
+      raise "Wrong duplicate filter #{messages}" unless messages.any? { |s| s.include?('4 of 6 playlists') }
+      raise 'Unexpected review' if rows.any? { |r| r[:review] }
+      raise 'Wrong selected duration' unless titles.remaining[:seconds] == 7681.44
+      true
+    end
+  end
+
   def stream_hashes(ffmpeg, path)
     result, status = Open3.capture2(ffmpeg, '-v', 'error', '-i', path, '-map', '0', '-c', 'copy', '-f', 'streamhash', '-')
     # FFmpeg 9 adds a header and reports the byte count for each stream.

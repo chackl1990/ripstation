@@ -361,13 +361,16 @@ function syncPlaylists() {
     const running = t.state==='running'
     const row = pending ? 'label' : 'div'
     const label = pending ? (t.selected?'Pending':'Will skip') : t.state==='loop' ?
-      'Loop · '+t.repetitions+'×' : running ? 'In progress' : t.state==='skipping' ? 'Skipping…' :
+      (t.name.toLowerCase().endsWith('.mpls')?'Menu loop':'Loop')+' · '+t.repetitions+'×' :
+      t.state==='short' ? 'Too short' : t.state==='duplicate' ? 'Duplicate' : running ? 'In progress' : t.state==='skipping' ? 'Skipping…' :
       t.incomplete ? 'Incomplete' : t.state==='damaged' ? 'Completed with errors' : stateText[t.state]
     return `<${row} class="playlist-row">
       <input type="checkbox" class="form-check-input" value="${esc(t.name)}" aria-label="Include ${esc(t.name)}"
         ${pending?'data-pending':'disabled'} ${t.selected || ['running','completed','failed','damaged'].includes(t.state)?'checked':''}>
       <span><b>${esc(t.name)}</b> · ${t.seconds==null?'Unavailable':duration(Math.round(t.seconds))}${t.state==='loop' && t.description?' per pass':''}
-        ${t.segments==null?'':`<span class="sub">${t.chapters} chapter${t.chapters===1?'':'s'} · ${t.segments} segment${t.segments===1?'':'s'}</span>`}
+        ${t.segments==null?'':`<span class="sub">${t.chapters==null?'':`${t.chapters} chapter${t.chapters===1?'':'s'} · `}${t.segments} segment${t.segments===1?'':'s'}</span>`}
+        ${t.main_feature?'<span class="sub"><span class="tag running">Main feature</span> · libbluray estimate</span>':''}
+        ${t.review?'<span class="sub"><span class="tag amber">Review</span> · libbluray and RipStation disagree</span>':''}
         ${t.description?`<span class="sub">${esc(t.description)}</span>`:''}
         ${t.error?`<span class="danger">${esc(t.error)}</span>`:''}</span>
       <span class="actions"><span class="tag ${t.state==='damaged'?'amber':esc(t.state)}">${esc(label)}</span>

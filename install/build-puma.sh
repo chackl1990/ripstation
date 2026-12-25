@@ -51,3 +51,7 @@ if [[ ${1:-} == --write ]]; then
 fi
 diff -qr out "$target"
 sha256sum out/puma/puma_http11.so
+if [[ ${1:-} == --verify-bluray ]]; then
+  compiler=( "$work"/llvm-mingw-*/bin )
+  PATH="$compiler:$PATH" bash "$root/install/build-bluray.sh" --ci
+fi

@@ -7,3 +7,6 @@
 # Keep the original upstream sources byte-identical to the verified gems.
 app/vendor/windows/** -text -whitespace linguist-vendored
 app/vendor/windows/**/*.so binary
+app/vendor/libbluray/*.exe binary linguist-vendored
+app/vendor/libbluray/*.xz binary linguist-vendored
+app/vendor/libbluray/COPYING -text -whitespace linguist-vendored

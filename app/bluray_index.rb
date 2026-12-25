@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'playlist_review'
+
 module RipStation
   # Only metadata is read here. Resolve both views and their exclusive packet
   # limits before any M2TS stream is opened. Blu-ray times use a 45 kHz clock.
@@ -53,9 +55,10 @@ module RipStation
       end
     end
 
-    def initialize(root, cancel)
+    def initialize(root, cancel, review: nil)
       @bd = File.join(root, 'BDMV')
       @cancel = cancel
+      @review = review
     end
 
     # A title is an ordered set of paired play items, not an individual
@@ -70,8 +73,11 @@ module RipStation
           title = playlist(name, min_minutes * 60 * CLOCK)
           next unless title
           key = title.except(:name)
-          next if seen[key]
-          seen[key] = true
+          if seen[key]
+            @review&.omit(name, title[:duration].fdiv(CLOCK), title[:items].size, 'duplicate', "Same as #{seen[key]}")
+            next
+          end
+          seen[key] = name
           summary = { name: name, seconds: title[:duration].fdiv(CLOCK), chapters: title[:chapters].size,
                       segments: title[:items].size }
           if (count = repetitions(title[:items]))
@@ -165,8 +171,10 @@ module RipStation
       path = File.join(@bd, folder, name)
       size = File.size(path)
       raise Invalid, 'Invalid Blu-ray metadata size' unless size.between?(32, 8_388_608)
-      table = Table.new(File.binread(path, size))
+      data = File.binread(path, size)
+      table = Table.new(data)
       raise Invalid, 'Invalid Blu-ray metadata' unless table.read(0, 4) == magic
+      @review&.capture(name, data) if magic == 'MPLS'
       table
     end
 
@@ -199,7 +207,10 @@ module RipStation
         [a.read(0, 5), b.read(0, 5), start, finish]
       end
       duration = items.sum { |_, _, start, finish| finish - start }
-      return if duration < minimum
+      if duration < minimum
+        @review&.omit(name, duration.fdiv(CLOCK), items.size, 'short', "Minimum length · #{minimum / CLOCK / 60} min")
+        return
+      end
       languages = primary.map { |item| stream_languages(item) }
       raise Invalid, 'Track layout changes within this playlist' unless languages.uniq.one?
       { name: name, swap: data.byte(56).anybits?(0x10), fps: fps, items: items, duration: duration,

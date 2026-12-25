@@ -14,8 +14,12 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '4.0'
-      - name: Rebuild the Windows Puma package and verify it byte for byte
-        run: bash install/build-puma.sh
+      - name: Rebuild and verify Windows Puma and libbluray, build native playlist scanner
+        run: |
+          python3 -m venv "$RUNNER_TEMP/meson"
+          source "$RUNNER_TEMP/meson/bin/activate"
+          python -m pip install meson==1.13.1 ninja
+          bash install/build-puma.sh --verify-bluray
       - run: gem install puma -v 8.2.0 --no-document
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: ruby test/station_test.rb
@@ -68,7 +72,7 @@ jobs:
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/zipball/$GITHUB_SHA" > main.zip
           unzip -tq main.zip
-          for file in VERSION LICENSE app/ripstation.rb app/vendor/windows/puma/puma_http11.so wwwroot/index.html install/launch.ps1 README.md start.bat stop.bat; do
+          for file in VERSION LICENSE app/ripstation.rb app/vendor/windows/puma/puma_http11.so app/vendor/libbluray/bd_list_titles.exe app/vendor/libbluray/libbluray-1.5.0.tar.xz wwwroot/index.html install/launch.ps1 README.md start.bat stop.bat; do
             unzip -p main.zip "*/$file" > verify
             test -s verify
           done

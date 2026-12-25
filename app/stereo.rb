@@ -26,20 +26,21 @@ module RipStation
       target = File.join(@dir, Targets.clean(@disc[:label]))
       @progress.call(phase: 'Reading 3D playlists', path: target)
       excluded = []
-      disc_index = BlurayIndex.new(@disc.fetch(:root), @cancel)
+      review = PlaylistReview.new(@cancel, @log)
+      disc_index = BlurayIndex.new(@disc.fetch(:root), @cancel, review: review)
       plans = disc_index.full_plans(@cfg.fetch('min_minutes'), excluded: excluded, &@log)
-      save_video_titles(plans, excluded, target, '3D', BD3D.profile(@cfg), tag: BD3D.suffix(@cfg)) do |plan, file, report|
+      save_video_titles(plans, excluded, target, '3D', BD3D.profile(@cfg), tag: BD3D.suffix(@cfg), review: review) do |plan, file, report|
         process_stereo_title(plan, file, report)
       end
     end
 
-    def save_video_titles(plans, excluded, target, kind, profile, tag: '', timing: nil)
+    def save_video_titles(plans, excluded, target, kind, profile, tag: '', timing: nil, review: nil)
       failures = excluded.filter_map { |row| "#{row[:name]} · #{row[:error]}" if row[:error] }
       loops = excluded.size - failures.size
       if plans.empty? && failures.empty?
         return { state: 'completed', bytes: 0, path: nil, message: "Skipped all repeating playlists (#{loops}) · No output" }
       end
-      titles = StereoTitles.new(plans, excluded, timing: timing)
+      titles = StereoTitles.new(plans, excluded, timing: timing, review: review)
       @progress.call(stereo_titles: titles)
       create_work_directory('Video')
       elapsed = 0
