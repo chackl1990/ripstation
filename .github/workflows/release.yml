@@ -1,0 +1,28 @@
+name: Windows release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+jobs:
+  checks:
+    permissions:
+      contents: read
+      statuses: write
+    uses: ./.github/workflows/test.yml
+  package:
+    needs: checks
+    permissions:
+      contents: write
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate release and build ZIP
+        shell: pwsh
+        run: |
+          if ("v$((Get-Content VERSION -Raw).Trim())" -cne $env:GITHUB_REF_NAME) { throw 'Tag does not match VERSION' }
+          ./install/package.ps1
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$env:GITHUB_REF_NAME" RipStation.zip --verify-tag --generate-notes

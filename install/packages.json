@@ -1,0 +1,54 @@
+{
+  "ruby": {
+    "url": "https://github.com/oneclick/rubyinstaller2/releases/download/RubyInstaller-4.0.10-1/rubyinstaller-4.0.10-1-x64.7z",
+    "sha256": "0d8f693bb4027378d2c92c285c0bb405f9825623bfbf2caad0d52acabbd4978c"
+  },
+  "puma": {
+    "url": "https://rubygems.org/gems/puma-8.2.0.gem",
+    "sha256": "236da0618bbdfeca3e386cbe62ec186f712ec6f1227a8569a531392dcd9f8fde"
+  },
+  "nio4r": {
+    "url": "https://rubygems.org/gems/nio4r-2.7.5.gem",
+    "sha256": "6c90168e48fb5f8e768419c93abb94ba2b892a1d0602cb06eef16d8b7df1dca1"
+  },
+  "llvm_mingw": {
+    "url": "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz",
+    "sha256": "7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be"
+  },
+  "ffi": {
+    "url": "https://rubygems.org/gems/ffi-1.17.4-x64-mingw-ucrt.gem",
+    "sha256": "f6ff9618cfccc494138bddade27aa06c74c6c7bc367a1ea1103d80c2fcb9ed35"
+  },
+  "dd": {
+    "url": "https://github.com/uutils/coreutils/releases/download/0.13.0/coreutils-0.13.0-x86_64-pc-windows-msvc.zip",
+    "sha256": "a91c36e1abc911d47a835877f58bac9ac5ad00f01a1fb076d1012a2f39b4c8d0"
+  },
+  "cue": {
+    "url": "https://github.com/gchudov/cuetools.net/releases/download/v2.2.6/CUETools_2.2.6.zip",
+    "sha256": "103b209502935c911f2162a5babfb21550476413aee13d88187e39783a2a2e32"
+  },
+  "ffmpeg": {
+    "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build.zip",
+    "sha256": "f9a83be8f97b8989a223a15e4af234accd0842bacf7c126af5a3aae759785e48",
+    "essentials": {
+      "ffmpeg": { "bytes": 110590976, "sha256": "ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07" },
+      "ffprobe": { "bytes": 110374912, "sha256": "df0199f606faa88e9ad192732a7c3987acfb647663534c297772e17730611a08" }
+    }
+  },
+  "mkvmerge": {
+    "url": "https://mkvtoolnix.download/windows/releases/104.0/mkvtoolnix-64-bit-104.0.7z",
+    "sha512": "dfc9805c555330c50ed6e670bc81921681eecd97597686202cda9446a3a07b42d5a3486be127b6631f2af2ecc35338a46f6a751087b463d86acb90390d68801c"
+  },
+  "mvc": {
+    "url": "https://github.com/jens-duttke/mvc-source/releases/download/v0.17.2/libavsmvc.dll",
+    "sha256": "327e6dea9cd8472a55dd311e5fa91c0fb271eb9b702263727e2eb0a7c43904bc"
+  },
+  "avisynth": {
+    "url": "https://github.com/AviSynth/AviSynthPlus/releases/download/v3.7.6/AviSynthPlus_3.7.6_20261025.exe",
+    "sha256": "0fb83a773feb302c08bd8b2da5b323976246d89c28791fadfe919a73180b2fb7"
+  },
+  "makemkv": {
+    "url": "https://download.makemkv.com/download/Setup_MakeMKV_v2.1.0.exe",
+    "sha256": "909a02f46f5189d548573b13b12131e2343d02ceeba06f456b2dbf09abafe3dc"
+  }
+}

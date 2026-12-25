@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Admin access · RipStation</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/vendor/tabler.min.css">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/login.js"></script>
+</head>
+<body class="login-page" data-mode="ADMIN_MODE">
+  <main>
+    <div class="brand"><img alt="" width="34" height="34" src="/mark.svg">RipStation</div>
+    <div class="card">
+      <h1>Admin access</h1>
+      <p class="sub" id="login-hint"></p>
+      <form method="post" hidden>
+        <label><span class="form-label">Admin password</span>
+          <input class="form-control" type="password" id="password" autocomplete="current-password" maxlength="256" required></label>
+        <label hidden><span class="form-label">Confirm password</span>
+          <input class="form-control" type="password" id="confirm" autocomplete="new-password" maxlength="256"></label>
+        <label class="form-check">
+          <input class="form-check-input" type="checkbox" id="remember" autocomplete="off" aria-describedby="remember-hint">
+          <span class="form-check-label">Stay signed in</span>
+          <span class="form-hint d-block" id="remember-hint">Only on trusted devices. Expires after REMEMBER_DAYS days of inactivity.</span>
+        </label>
+        <p class="danger" id="error" role="alert" hidden></p>
+        <button class="btn btn-primary" type="submit">Sign in</button>
+      </form>
+    </div>
+    <noscript>Enable JavaScript to sign in.</noscript>
+  </main>
+</body>
+</html>

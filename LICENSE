@@ -1,0 +1,335 @@
+RipStation Private Copy License
+Version 1.5
+
+Copyright (c) 2026. All rights reserved except as granted below.
+
+1. Purpose and scope
+
+RipStation exists to help individuals preserve their own collections and
+exercise their right to make private copies where the law permits it.
+RipStation must remain free of charge.
+
+This license covers the original RipStation software, documentation and
+other project materials released under it (the "Software"). It also applies
+to the RipStation portions of modified versions. Third-party components,
+including Ruby, Puma, nio4r, Tabler, Noble and external media tools, retain
+their own licenses. This license does not restrict rights granted separately
+under those licenses or cover independent works merely distributed alongside
+the Software.
+
+2. Permissions
+
+Subject to all the conditions below, the copyright holders grant you a
+non-exclusive, worldwide, royalty-free license to download, install, run,
+study, copy and modify the Software for your own lawful, noncommercial
+private archiving. You may test and develop the Software for that purpose.
+
+You may also share the Software itself, including modified versions, in
+source or binary form, free of charge, subject to sections 4 and 5.
+Changes kept strictly private need not be published.
+Permission to share the Software does not extend to any media copied with it.
+
+3. Private copies only
+
+Use the Software only to make and manage lawful private copies from your
+own lawfully acquired collection for your personal use. This includes data
+discs, audio CDs, DVDs, Blu-rays and 4K Ultra HD Blu-rays. You may keep
+backups and use a private media server accessible only to you.
+
+You must own and keep the original physical medium for as long as you
+retain any copy made with the Software, including copies made from a disc
+image or folder. If the original becomes unreadable, keep it. If you sell,
+give away or otherwise transfer the original, permanently delete all
+copies made with the Software, including backups and converted versions,
+before the transfer. If you otherwise cease to own or retain the original,
+delete those copies without delay. These are conditions of this license.
+
+Do not use the Software to make copies for others. Do not sell, distribute,
+publish, lend, stream or otherwise make copies created with the Software
+available to anyone else, in whole or in part, online or offline, with or
+without payment. This includes public and semi-public libraries, shared
+media servers, private groups and password-protected or invitation-only
+collections, regardless of audience size.
+
+This license grants no rights in the media. Owning a disc does not by
+itself establish a right to copy it. Check the law applicable to you.
+Do not use the Software to bypass copy protection or access controls.
+
+4. No sale, commercial use or promotion
+
+4.1 No sale or commercial use
+
+You may not sell, resell, rent, lease, monetize or otherwise charge for
+the Software, a modified version, a copy, a download, an update, access
+or any of its functionality. This includes indirect charges, paid bundles,
+subscriptions, advertising-funded downloads and charges for copying,
+delivery, installation, setup or support. You may not sell hardware with
+the Software installed or preconfigured, even if the Software is listed
+as a free component. You may neither solicit nor accept donations, tips,
+sponsorships or other contributions of monetary value in connection
+with the Software or a fork, even when entirely voluntary. This ban does
+not prevent payment of a penalty to an independent charity under section 7.2.
+
+You may not use it to provide a copying, archiving, hosted or managed
+service for anyone else, even free of charge.
+
+4.2 No advertising, public recommendations or product presentations
+
+You must not advertise or promote RipStation or any fork or modified
+version, or arrange for anyone else to do so. You must not publicly
+recommend, endorse, present or demonstrate any of them as a product.
+These restrictions apply whether or not you receive payment or any other
+benefit. They cover all media, including websites, social media, videos,
+livestreams, podcasts, print publications and presentations at events.
+
+You may still distribute the Software as permitted by this license and
+publish the source code, notices, links and technical instructions needed
+to comply with section 5. Keep those communications factual and free of
+promotion, recommendations and product presentations. This section applies
+only to the extent permitted by law and does not restrict speech or other
+rights that the law does not allow you to waive.
+
+5. Distribution, forks and project identity
+
+5.1 Preserve the terms
+
+Include the copyright notice and this complete, unchanged license, including
+the safety warning and disclaimer, with every copy or substantial portion of
+the Software, including forks, modified versions, binaries, packages and
+container images. Draw recipients' attention to the private-use requirement,
+the bans on sales and promotion, the consequences of a breach under
+section 7 and the other restrictions before distribution.
+
+Distribute the Software and any fork under this complete license, without
+additional terms that restrict the permissions granted here. You must
+license your changes to the Software on these same terms. You may not
+waive any of these conditions for others.
+
+5.2 Publish the complete source of every distributed fork
+
+If you publish a fork or distribute a modified version to anyone, you must
+publish its complete corresponding source code at the same time or earlier.
+This applies to every version, including binary-only delivery to a recipient.
+Make the source publicly downloadable free of charge, without registration,
+approval or a request to you. Provide a direct link with each distribution
+and keep the source available for as long as you offer that version.
+
+Complete source means the full project in the preferred form for editing,
+including all changes and additions, build and installation scripts,
+dependency versions and instructions needed to build and run that exact
+version. A patch, a link to the original project alone or obfuscated code
+does not satisfy this requirement. Identify independent third-party
+dependencies and how to obtain them. Comply with their separate licenses.
+Keep private user data, credentials and private signing keys out of
+the published source.
+
+5.3 Use distinct branding
+
+The RipStation name and logo are reserved for the original project.
+Give every published or distributed fork a different name and remove
+the original logo from its branding. Identify it as an independent fork,
+describe what changed and do not imply endorsement. You may refer to
+RipStation accurately to identify the original project, retain required
+notices and reproduce this license. Unchanged official copies may keep
+their original branding.
+
+6. Additional prohibited uses
+
+The prohibitions below apply directly and through contractors, service
+providers and other intermediaries. They apply equally to modified versions.
+Do not knowingly supply the Software or its functionality for a prohibited
+use.
+
+6.1 Illegal activity, terrorism and human trafficking
+
+Any use that violates applicable law or helps plan, carry out, recruit for,
+promote, finance, facilitate or conceal unlawful activity, terrorism or
+human trafficking.
+
+6.2 Dark web
+
+Operating, hosting, publishing, proxying or providing access to hidden
+services on anonymity networks, including Tor onion services and I2P sites.
+This prohibition applies even to lawful content. A visitor's use of a Tor
+exit node to reach a public website does not by itself violate this clause.
+
+6.3 Human and animal safety
+
+Any use on which the life, health or physical safety of a person or animal
+depends. This includes deployments where a failure, outage, delay,
+misconfiguration or security breach could reasonably be expected to endanger
+a person or animal.
+
+6.4 Healthcare and medicines
+
+Any use by, within or on behalf of hospitals, clinics, physicians' offices,
+dental practices, veterinary practices, other healthcare facilities,
+pharmacies or manufacturers of medicines for humans or animals.
+
+6.5 Critical infrastructure
+
+Operating, controlling, monitoring, securing, administering or providing
+access to infrastructure designated as critical by applicable law or
+necessary for an essential service whose disruption could seriously harm
+public health, safety, the economy or society. Examples include essential
+energy, water, sanitation, food supply, transport, communications, digital
+infrastructure, payment and emergency services. Ordinary business IT is
+covered by this clause only when it serves such a critical function.
+
+6.6 Government and state institutions
+
+Any use by or on behalf of governments at any level, public authorities,
+municipalities, ministries, courts, armed forces, law enforcement agencies
+or other state institutions.
+
+The exclusions for healthcare, medicines and government cover all activities
+of the listed organizations, including public websites, internal
+administration, development, testing and outsourced operations.
+
+Safety warning
+
+RipStation is a hobby project in early alpha testing. The maintainer
+considers any prohibited use to be grossly negligent. This is the
+maintainer's safety assessment. Applicable law and the facts of each case
+determine legal responsibility.
+
+7. Consequences of a breach
+
+7.1 Automatic termination and removal
+
+If you breach any condition, your permissions under this license end
+automatically and immediately, without notice. Immediately stop using
+and distributing the Software and its forks. Uninstall them from every
+system you control, including any portable installations. You may run
+the removal tools solely to complete the uninstall.
+
+Termination does not end the permissions of other recipients who comply
+with this license. Obligations concerning copies already made under
+section 3 continue after termination.
+
+7.2 Contractual penalty payable to charity
+
+Where you have agreed to this obligation and applicable law permits it,
+each individual breach of a license condition triggers a separate
+contractual penalty, even if several breaches are related. For each
+breach, use the calendar year immediately preceding the breach.
+
+- If you are an individual, the penalty is one twelfth of your total
+  net income after taxes for that year. Count each source of income
+  only once.
+- If you are an organization, the penalty is one twelfth of your total
+  revenue for that year, before deduction of expenses.
+
+Pay each penalty directly to a charity of your choice within 30 days
+after you receive a written demand from a copyright holder or its
+authorized representative identifying the breach. Choose a charity
+recognized as eligible to receive tax-deductible donations in your
+country of residence or, for an organization, the country of its
+registered office. This requirement concerns the charity's status.
+It does not mean that the penalty itself is tax-deductible.
+
+Neither the authors, the copyright holders nor the distributors may
+receive any part of the payment.
+
+The obligation to pay survives termination. Payment does not restore
+your permissions or excuse the duty to uninstall the Software. Mandatory
+limits on penalties and any power of a court to reduce or set aside a
+penalty remain unaffected.
+
+7.3 Limited exception for development tests
+
+If you are a developer contributing to the original RipStation project,
+you owe no penalty under section 7.2 for a breach arising solely from
+lawful testing necessary to develop, debug or verify that project.
+Work solely on an independent fork does not qualify.
+
+This exception affects only the penalty under section 7.2. It grants no
+additional permission. All other terms remain in force, including
+termination and removal under section 7.1 and compensation under
+section 7.4 if a breach occurs.
+
+7.4 Compensation for loss and costs
+
+If you breach this license intentionally or negligently, you must
+compensate each affected RipStation developer in full for proven losses
+caused by that breach and its legal consequences, to the extent permitted
+by applicable law.
+
+This includes amounts a developer must pay to third parties under
+binding decisions or reasonable settlements to the extent that your
+breach caused the liability.
+
+You must also reimburse necessary and reasonable costs actually incurred in
+investigating the breach, enforcing the license or defending against
+claims arising from the breach. Examples include court fees and other
+litigation costs, legal advice, lawyers' fees, other representation,
+notary fees, expert reports, translations, travel to and from hearings
+or other necessary appointments, and accommodation.
+
+The developer must substantiate the loss, the costs and their connection
+to the breach. No one may recover the same loss twice. Deduct amounts
+already recovered for the same loss and apply any credit required by
+law. Mandatory rules on liability, allocation of legal costs and the
+duty to mitigate loss remain in force. This obligation survives
+termination.
+
+8. No guarantee or warranty and limitation of liability
+
+The Software is provided "as is". The authors and copyright holders give
+no voluntary guarantee. To the fullest extent permitted by applicable law,
+they exclude all express, implied and statutory warranties, including
+warranties of conformity, merchantability, fitness for a particular purpose
+and non-infringement. They do not guarantee error-free operation, successful
+recovery of damaged media or the accuracy or completeness of any copy.
+
+Some discs can damage hardware during ripping. A cracked disc can shatter
+at high speed inside an optical drive. You are responsible for inspecting
+each disc before use, following the equipment manufacturer's safety
+instructions and deciding whether it is safe to proceed. Never use a
+disc with cracks, chips, warping or separating layers. You rip at your
+own risk.
+The authors and copyright holders give no guarantee against hardware damage.
+
+To the fullest extent permitted by law, the authors and copyright holders
+disclaim liability for claims, damages or losses arising from the Software
+or its use, including loss of data and damage to discs, optical drives or
+other hardware, whether in contract, tort or otherwise.
+
+8.1 Responsibility for misuse
+
+You are responsible for your own decisions and actions when using,
+modifying or distributing the Software. Check that you have the necessary
+rights and permissions before you act. The authors and copyright holders
+do not authorize or endorse unlawful use, including any use to commit or
+assist a criminal offence or infringe another person's rights.
+
+To the fullest extent permitted by law, the authors and copyright holders
+disclaim liability to you for harm caused by your misuse or another
+person's misuse of the Software. This license does not determine criminal
+responsibility, bind third parties who have not agreed to it or exclude
+liability for the authors' or copyright holders' own conduct where the
+law does not permit that exclusion.
+
+9. European Union law, mandatory rights and severability
+
+European Union law governs to the extent applicable. Where EU law leaves
+a matter to national law, the law determined by the applicable conflict
+of laws rules governs. No particular Member State or court is selected.
+
+In the EU, private copying and technological protection measures are
+subject to applicable national legislation implementing Directive
+2001/29/EC, in particular Articles 5(2)(b) and 6, as amended. Permission
+to make a private copy can vary by country and by type of work.
+
+All terms apply only to the extent permitted by applicable law. Nothing in
+this license restricts rights, excludes warranties or limits liability where
+applicable law prohibits doing so. All other rights are reserved.
+
+9.1 Severability
+
+If a provision of this license is unlawful, invalid or unenforceable in a
+particular jurisdiction, it has no effect in that jurisdiction to the
+extent required by applicable law. All remaining provisions continue
+in force to the extent permitted by that law. A finding of invalidity or
+unenforceability in one jurisdiction does not by itself affect the same
+provision in any other jurisdiction.

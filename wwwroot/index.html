@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>RipStation</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/vendor/tabler.min.css">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap top">
+      <a class="brand" href="#dashboard">
+        <img alt="" width="34" height="34" src="/mark.svg">
+        <span>RipStation</span>
+        <small id="release-stage" class="tag amber" hidden></small>
+      </a>
+      <nav aria-label="Main"></nav>
+      <div id="usage" role="group" aria-label="Station PC usage">
+        <div id="cpu-usage" class="usage-meter">
+          <span>CPU</span><strong>—</strong>
+          <div class="progress" aria-hidden="true"><div class="progress-bar"></div></div>
+        </div>
+        <div id="ram-usage" class="usage-meter">
+          <span>RAM</span><strong>—</strong>
+          <div class="progress" aria-hidden="true"><div class="progress-bar"></div></div>
+        </div>
+      </div>
+      <div id="system">
+        <span id="connection" role="status">Connecting</span>
+        <button id="fullscreen" class="btn btn-icon btn-ghost-secondary" aria-label="Toggle fullscreen" title="Toggle fullscreen"></button>
+        <button id="power" class="btn btn-icon btn-ghost-secondary" aria-label="System controls" title="System controls"></button>
+      </div>
+    </div>
+  </header>
+  <div class="wrap processes" role="group" aria-label="Windows processes" data-processes></div>
+  <a class="wrap" id="update-banner" href="#settings/updates" hidden></a>
+  <main class="wrap" id="main"></main>
+  <footer class="wrap"><span id="version"></span><button type="button" class="btn btn-ghost-secondary btn-sm" data-action="logout">Sign out</button><span id="footnote"></span></footer>
+  <dialog id="modal" aria-labelledby="modal-heading" class="card"></dialog>
+  <div id="notice" role="status" hidden></div>
+</body>
+</html>

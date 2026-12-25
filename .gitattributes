@@ -1,0 +1,9 @@
+* text=auto
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.rb text eol=lf
+*.wav binary
+*.sh text eol=lf
+# Keep the original upstream sources byte-identical to the verified gems.
+app/vendor/windows/** -text -whitespace linguist-vendored
+app/vendor/windows/**/*.so binary

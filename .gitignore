@@ -1,0 +1,17 @@
+/config/
+/app/update-source.json
+/backups/
+/RipStation-Settings-*.json
+/data/
+/logs/
+/scripts/after_tools_ready/*
+!/scripts/after_tools_ready/.gitkeep
+/demo/
+/runtime*/
+/tools*/
+/tmp/
+/.releases/
+*.zip
+*.7z
+*.log
+*.partial

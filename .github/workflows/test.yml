@@ -1,0 +1,78 @@
+name: Test
+on:
+  workflow_call:
+  pull_request:
+  push:
+    branches: ['**']
+permissions:
+  contents: read
+jobs:
+  ruby:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+      - name: Rebuild the Windows Puma package and verify it byte for byte
+        run: bash install/build-puma.sh
+      - run: gem install puma -v 8.2.0 --no-document
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: ruby test/station_test.rb
+      - run: ruby test/rip_progress_test.rb
+      - run: ruby test/admin_test.rb
+        env:
+          NIO4R_PURE: 'true'
+      - run: ruby test/files_test.rb
+      - run: ruby test/update_test.rb
+      - run: ruby test/iso_test.rb
+      - run: ruby test/process_test.rb
+      - run: ruby test/preview_test.rb
+      - run: ruby test/video_2d_test.rb
+      - run: ruby test/backup_test.rb
+      - run: ruby test/output_test.rb
+      - run: ruby test/audio_test.rb
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test backups, Windows runtime, ISO mounting, bindings, dd and dashboard
+        shell: powershell
+        run: |
+          ./test/swap.ps1
+          ./test/update.ps1
+          ./test/runtime.ps1
+          ./test/video.ps1
+          . ./install/common.ps1
+          $stage = New-Stage
+          Get-Runtime $stage
+          & "$stage\runtime\bin\ruby.exe" ./test/windows_iso.rb
+          if ($LASTEXITCODE -ne 0) { throw 'Windows ISO check failed' }
+          ./test/audio.ps1 "$stage\tools\cue"
+          ./test/windows_preview.ps1 $stage
+          ./test/launcher.ps1 $stage
+  main-zip:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [ruby, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      # Use GitHub's immutable-commit ZIP endpoint so a public installation
+      # can retrieve the same archive without an Actions token or a release.
+      - name: Build and verify the main ZIP and record its SHA-256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/zipball/$GITHUB_SHA" > main.zip
+          unzip -tq main.zip
+          for file in VERSION LICENSE app/ripstation.rb app/vendor/windows/puma/puma_http11.so wwwroot/index.html install/launch.ps1 README.md start.bat stop.bat; do
+            unzip -p main.zip "*/$file" > verify
+            test -s verify
+          done
+          digest=$(sha256sum main.zip | cut -d' ' -f1)
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state=success -f context=ripstation/main-zip -f description="sha256:$digest" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent
