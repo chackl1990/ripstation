@@ -1,4 +1,4 @@
-import { $, api, button, dialog, esc, heading, icon, notice, rename, textLogButton, driveRip, timeLeft, types, sourceLabel } from './app.js'
+import { $, api, button, dialog, esc, heading, icon, notice, rename, textLogButton, driveRip, incompleteVideo, timeLeft, types, sourceLabel } from './app.js'
 import { mountImage, bindPath } from './iso.js'
 import { findMovie, movieTypes, syncMovie } from './movies.js'
 import { stereoFields, bindStereo, stereoSummary } from './stereo.js'
@@ -130,7 +130,7 @@ function jobRow(job,queue,pending) {
       <div class="sub iso-name">${job.source_drive ? `Drive ${esc(job.source_drive)}: · ${esc(types[job.source_kind || 'bluray_3d'])}` : esc(job.source)}</div>
       <div class="sub">${esc(profile)}</div>
       ${job.path || opts.destination ? `<div class="iso-name sub">→ ${esc(job.path || opts.destination)}</div>` : ''}</div>
-    <div><div class="actions"><span class="tag dot ${job.stereo_warning?'amber':esc(state)}">${job.video_errors?'Completed with errors':job.stereo_warning?'Completed with warnings':esc(state[0].toUpperCase()+state.slice(1))}</span>
+    <div><div class="actions"><span class="tag dot ${job.stereo_warning?'amber':esc(state)}">${incompleteVideo(job)?'Incomplete':job.video_errors?'Completed with errors':job.stereo_warning?'Completed with warnings':esc(state[0].toUpperCase()+state.slice(1))}</span>
       ${letter?`<a href="#dashboard">${esc(sourceLabel(letter))}</a>`:''}${textLogButton(job.log_id)}</div>
       ${status ? `<div class="sub iso-name mt-1">${esc(status)}</div>` : ''}
       ${state==='running'?`<div class="progress" role="progressbar" aria-label="Job progress" aria-valuenow="${progress}"><div class="progress-bar" style="width:${progress}%"></div></div>`:''}

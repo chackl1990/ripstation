@@ -81,7 +81,8 @@ export function timeLeft({eta,eta_step}) {
   if (eta == null) return '—'
   return duration(eta) + (eta_step ? ' left in step' : ' left')
 }
-const resultName = d => d.video_errors ? 'Completed with errors' : d.stereo_warning ? 'Completed with warnings' : stateText[d.state]
+export const incompleteVideo = d => d.video_incomplete || (d.video_errors && d.message?.includes('.incomplete.mkv'))
+const resultName = d => incompleteVideo(d) ? 'Incomplete' : d.video_errors ? 'Completed with errors' : d.stereo_warning ? 'Completed with warnings' : stateText[d.state]
 const tag = d => `<span class="tag dot ${esc(d.state)}${d.size_warning||d.audio_warning||d.audio_choice||d.stereo_warning?' amber':''}">${d.audio_choice?'Decision needed':d.audio_warning?'Completed · Review':d.size_warning?'Completed · Size warning':resultName(d) || 'Unknown'}</span>`
 const progressValue = d => (d.percent || 0).toFixed(d.percent_digits ?? (d.size_warning ? 4 : 1))
 const progressText = d => progressValue(d)+'%'
@@ -271,7 +272,7 @@ function drive(d) {
   const offline = d.state === 'offline'
   const name = d.display_title || d.output_name || d.label || (offline ? 'Drive unavailable' : d.state === 'checking' ? 'Checking drive' : 'Waiting for disc')
   const info = d.message || (d.label ? types[d.kind] + (d.preview?` · ${d.test_minutes} min test`:d.base_view?' · 2D MKV':d.mkv?' · MKV':'') : 'Insert a disc to begin')
-  const secondary = (d.preview || d.after_update) && !active ? button('again','Run again','refresh','ghost-secondary')
+  const secondary = (d.preview || d.after_update || incompleteVideo(d)) && !active ? button('again','Run again','refresh','ghost-secondary')
     : !d.tracks_retained && (d.state === 'failed' || d.state === 'cancelled')
     ? button('retry','Retry','refresh','ghost-secondary')
     : status.demo && d.state === 'empty' ? button('insert','Insert','plus','ghost-secondary') : ''
@@ -361,7 +362,7 @@ function syncPlaylists() {
     const row = pending ? 'label' : 'div'
     const label = pending ? (t.selected?'Pending':'Will skip') : t.state==='loop' ?
       'Loop · '+t.repetitions+'×' : running ? 'In progress' : t.state==='skipping' ? 'Skipping…' :
-      t.state==='damaged' ? 'Completed with errors' : stateText[t.state]
+      t.incomplete ? 'Incomplete' : t.state==='damaged' ? 'Completed with errors' : stateText[t.state]
     return `<${row} class="playlist-row">
       <input type="checkbox" class="form-check-input" value="${esc(t.name)}" aria-label="Include ${esc(t.name)}"
         ${pending?'data-pending':'disabled'} ${t.selected || ['running','completed','failed','damaged'].includes(t.state)?'checked':''}>
@@ -382,7 +383,7 @@ function syncPlaylists() {
 function eventRows(events, dates=false) {
   return events.map(e => `<div class="event"><time>${dates ? date(e.time)+' ' : ''}${time(e.time)}</time>
     <span class="tag">${e.drive ? esc(sourceLabel(e.drive)) : 'System'}</span>
-    <span class="icon-label">${icon(({error:'circle-x',warning:'alert-triangle',success:'circle-check'})[e.level] || 'info-circle').replace('class="icon"',`class="icon ${esc(e.level)}"`)}<span>${esc(e.message)}</span></span></div>`).join('') || '<div class="empty-state">No events yet</div>'
+    <span class="icon-label">${icon(({debug:'terminal-2',error:'circle-x',warning:'alert-triangle',success:'circle-check'})[e.level] || 'info-circle').replace('class="icon"',`class="icon ${esc(e.level)}"`)}<span>${esc(e.message)}</span></span></div>`).join('') || '<div class="empty-state">No events yet</div>'
 }
 
 function dashboard() {
@@ -412,7 +413,7 @@ function dashboard() {
   }
   for (const d of status.drives) {
     const card = $(`[data-drive="${d.letter}"]`)
-    const key = JSON.stringify([d.state,d.model,d.label,d.display_title,d.kind,d.message,d.mounted,d.image_path,d.folder,d.base_view,d.preview,d.job_id,d.output_name,d.tags_saved,d.suggestions,d.imdb_matches,d.media_title,d.playlists?.length,d.stereo_warning,d.video_errors,d.after_update,d.audio_choice,d.tracks_retained,d.last_rip,d.log_id])
+    const key = JSON.stringify([d.state,d.model,d.label,d.display_title,d.kind,d.message,d.mounted,d.image_path,d.folder,d.base_view,d.preview,d.job_id,d.output_name,d.tags_saved,d.suggestions,d.imdb_matches,d.media_title,d.playlists?.length,d.stereo_warning,d.video_errors,d.video_incomplete,d.after_update,d.audio_choice,d.tracks_retained,d.last_rip,d.log_id])
     if (modal.open) $('#rename-form')?.syncJob(d)
     if (card.dataset.key !== key) {
       card.dataset.key = key
@@ -473,7 +474,7 @@ function recordsView() {
     `<section class="card">${tabs}<div class="filter"><input type="search" class="form-control" id="query" aria-label="Search" placeholder="Search ${page}…">
     <select id="letter" class="form-select" aria-label="Filter by drive"><option value="">All drives</option></select>
     <select id="result" class="form-select" aria-label="Filter by status"><option value="">All ${logs ? 'levels' : 'results'}</option>
-    ${(logs ? ['info','success','warning','error'] : ['completed','external','skipped','cancelled','failed']).map(i=>`<option value="${i}">${i[0].toUpperCase()+i.slice(1)}</option>`).join('')}
+    ${(logs ? ['info','debug','success','warning','error'] : ['completed','external','skipped','cancelled','failed','incomplete']).map(i=>`<option value="${i}">${i[0].toUpperCase()+i.slice(1)}</option>`).join('')}
     </select></div><div id="records"></div></section>`
   if (pendingDrive) {
     $('#letter').add(new Option(sourceLabel(pendingDrive),pendingDrive,true,true))
@@ -488,7 +489,7 @@ function recordsView() {
 
 function filtered() {
   const q = $('#query').value.toLowerCase(), letter = $('#letter').value, result = $('#result').value
-  return rows.filter(r=>(!letter || letter === r.drive) && (!result || result === (r.state || r.level)) && JSON.stringify(r).toLowerCase().includes(q))
+  return rows.filter(r=>(!letter || letter === r.drive) && (!result || result === (incompleteVideo(r) ? 'incomplete' : r.state || r.level)) && JSON.stringify(r).toLowerCase().includes(q))
 }
 
 export function textLogButton(id) {
@@ -673,7 +674,10 @@ async function handle(btn) {
     return rename((drive ? status.drives : rows).find(job=>job.job_id===btn.dataset.job),action==='edit-title')
   }
   if (action === 'again') {
-    return dialog('Run drive '+drive+': again?',`<p>This uses the saved settings. If test mode is off, the full disc will be processed. Move or rename an existing test file before repeating a test.</p><div class="actions">${button('close','Back','arrow-left')}${button('confirm','Run again','refresh','primary',`data-confirm="retry" data-letter="${drive}"`)}</div>`)
+    const note = incompleteVideo(status.drives.find(d=>d.letter===drive) || {}) ?
+      'This starts a new rip from the beginning. Your saved incomplete MKV stays in place.' :
+      'This uses the saved settings. If test mode is off, the full disc will be processed. Move or rename an existing test file before repeating a test.'
+    return dialog('Run drive '+drive+': again?',`<p>${note}</p><div class="actions">${button('close','Back','arrow-left')}${button('confirm','Run again','refresh','primary',`data-confirm="retry" data-letter="${drive}"`)}</div>`)
   }
   if (action === 'close') return modal.close()
   if (action === 'download') {

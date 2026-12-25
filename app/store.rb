@@ -385,7 +385,8 @@ module RipStation
         next unless job[:log_id] || job[:report_id]
         next if pending && !pending.delete(letter)
         item = job.slice(:drive, :time, :label, :display_title, :state, :kind, :report_id,
-                         :audio_warning, :size_warning, :stereo_warning, :video_errors)
+                         :audio_warning, :size_warning, :stereo_warning, :video_errors, :video_incomplete)
+        item[:video_incomplete] = true if job[:video_errors] && job[:message].to_s.include?('.incomplete.mkv')
         id = job[:log_id]
         if id.is_a?(String) && id.start_with?("#{letter}-") && JobLog.available?(@folder, id)
           item[:log_id] = id

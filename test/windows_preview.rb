@@ -369,6 +369,7 @@ Dir.mktmpdir('3D preview ', stage) do |dir|
   FileUtils.copy_file(tools[:mvc], File.join(dir, 'libavsmvc.dll'))
   File.binwrite(File.join(dir, 'base.264'), File.binread(File.join(stage, 'mvc_base.264')) * 8)
   File.binwrite(File.join(dir, 'dep.mvc'), File.binread(File.join(stage, 'mvc_dependent.mvc')) * 8)
+  Dir.mktmpdir('resume-') { |root| VideoDiscFixture.check_resume(tools, root) }
   Dir.mktmpdir('packet-recovery-') { |root| VideoDiscFixture.check_recovery(tools, root) }
   SparsePGS.build(tools[:ffmpeg], File.join(dir, 'audio.m2ts'), seconds: 3, size: '640x480')
   Dir.mktmpdir('2D video ', stage) do |root|

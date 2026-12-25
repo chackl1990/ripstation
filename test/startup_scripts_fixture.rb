@@ -8,7 +8,13 @@ module StartupScriptsFixture
     script = <<~'RUBY'
       File.open('order.txt', 'a') { |f| f.puts File.basename(__FILE__) }
     RUBY
-    File.write(File.join(folder, 'Z last.rb'), script)
+    File.write(File.join(folder, 'Z last.rb'), script + <<~'RUBY')
+      puts 'normal'
+      info 'starting'
+      warn 'optional'
+      error 'diagnostic'
+      debug 'finished'
+    RUBY
     File.write(File.join(folder, 'alpha.RB'), script + "exit 7\n")
     File.write(File.join(folder, 'broken.rb'), script + <<~'RUBY')
       puts 'ordinary output'
@@ -30,7 +36,12 @@ module StartupScriptsFixture
     Timeout.timeout(15) { repair.instance_variable_get(:@after_repair).join }
     expected = ['ready', '01 first.rb', 'alpha.RB', 'broken.rb', 'Z last.rb']
     raise 'Unexpected startup script order' unless File.readlines(trace, chomp: true) == expected
-    errors = journal.recent.select { |row| row[:level] == 'error' }.map { |row| row[:message] }
+    { 'normal' => 'info', 'starting' => 'info', 'optional' => 'warning',
+      'diagnostic' => 'error', 'finished' => 'debug' }.each do |text, level|
+      entries = journal.recent.select { |row| row[:message] == "Z last.rb · #{text}" }
+      raise "Wrong script log level for #{text}" unless entries.map { |r| r[:level] } == [level]
+    end
+    errors = journal.recent.select { |row| row[:level] == 'error' && row[:message].start_with?('Ruby script failed') }.map { |row| row[:message] }
     raise 'Missing script exit status' unless errors.size == 2 && errors.last.include?('alpha.RB · exit 7')
     raise 'Missing diagnostic notice' unless errors.last.include?('No diagnostic output')
     trace = errors.first

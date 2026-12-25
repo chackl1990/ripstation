@@ -19,6 +19,8 @@ Ruby and Puma serve the dashboard. Settings, job history and logs live in local 
 - **Keep the archive private.** Never make copies for others, upload them for others to access or share them in public, semi-public or invitation-only media libraries. Password protection does not make sharing permissible.
 - **Respect copy protection.** Do not use RipStation to bypass copy protection or access controls. Check the law that applies to you before copying. The [EU Copyright Directive, Articles 5 and 6](https://eur-lex.europa.eu/eli/dir/2001/29/oj/eng) leaves the scope of private copying to national law within EU limits.
 
+**The RipStation ZIP contains no disc decryption tools or keys.** The installer can download MakeMKV separately. At startup, RipStation can copy a library from an existing MakeMKV installation into the FFmpeg directory. The private-use and copy protection rules apply regardless of which third-party tools are installed.
+
 ### Software license
 
 The [RipStation Private Copy License 1.5](LICENSE) governs RipStation. It permits free redistribution of the software under the same terms. Sales, paid installations, preconfigured hardware sales, ad-funded downloads, commercial use and donations to the project are prohibited.
@@ -53,7 +55,12 @@ I wanted that same convenience for my movies, data discs and audio CDs, with con
 
 Audio CDs raised a question of their own. How could I tell whether every sample had been read correctly? Audio CDs have built-in error correction, but they don’t store a checksum for each complete track that I can compare with the extracted audio. That’s why [RipStation checks audio CDs](#audio-cds) against AccurateRip and the CUETools Database. When a single read leaves doubts, RipStation can read the disc several times, compare the results bit by bit and check the combined audio again.
 
+<details open>
+<summary>Dashboard · monitored processes, optical drives and a mounted image</summary>
+
 ![Dashboard with one process on and one off, a 3D Blu-ray in D, an audio CD in E and a mounted ISO on F](wwwroot/screenshots/dashboard.png)
+
+</details>
 
 ## Feature overview
 
@@ -136,6 +143,8 @@ RipStation saves one file per audio track. WAV is the default. On mixed-mode CDs
 - [Configure retries, ejection and shutdown](#changing-automation-during-a-rip) and [monitor third-party tools](#monitor-third-party-processes).
 - [Review sign-ins and manage access rules](docs/network-login.md), [review logs and history](#history-logs-and-counters), [back up settings](#backup-and-restore) and [check for updates](#updates-and-removal).
 
+[Settings](#settings-guide) · [Jobs and the queue](#jobs-and-the-queue) · [Troubleshooting](#troubleshooting-a-rip) · [Startup scripts](#local-startup-scripts)
+
 ## Quick start on Windows 11 x64
 
 1. Extract the application ZIP to a writable local folder such as `C:\RipStation`. Sign in with the Windows account that will run the station.
@@ -150,7 +159,62 @@ The dashboard rearranges the cards whenever you add or remove a drive, including
 
 The scheduled task starts again at sign-in. Closing the browser or locking Windows leaves the session running. Signing out ends the session. Use `start.bat` and `stop.bat` to control the task manually.
 
+## Settings guide
+
+Open **Settings**, choose a tab and click **Save settings** after editing the form. Start with **Destinations** and **Automation** before enabling drives. The screenshots use simulated media, example paths and sample log entries.
+
+<details>
+<summary>General and Drives · naming, log retention and automatic detection</summary>
+
+- **General** sets the station name, daily log retention and [movie identification](#choose-a-movie-before-or-during-a-rip). Select the metadata provider on the station PC. A manual title takes precedence.
+- **Drives** controls which letters start a rip on disc insertion. Click **Refresh** after connecting a drive. Leave a drive unchecked for manual quality tests. For a single image, use [Mount ISO](#mounted-isos).
+
+</details>
+
+<details>
+<summary>Destinations and Audio CDs · choose what to save and where</summary>
+
+- **Destinations** sets a separate output format and folder for each video disc type. Select **Browse**, enter a local or UNC path and run **Test write**. A blank destination blocks that output. Set **Minimum title length** in minutes and turn **Test clip only** off before a full encode.
+- **Audio CDs** sets the track format, compression or bitrate, total reads, repeat speeds and album lookup. **Test** uses a fixed sample and leaves the disc untouched. See [the encoder comparison](#test-an-encoder).
+
+![Destinations showing a lossless Blu-ray copy and a ten-minute Intel QSV Full SBS test](wwwroot/screenshots/video-destinations.png)
+
+</details>
+
+<details>
+<summary>Automation · parallel jobs, retries, ejection and ISO checks</summary>
+
+The default allows **one encode and four copies** across all sources. **Additional attempts** sets the retry budget. Leave it at one or higher before starting a [resumable Blu-ray copy](#resuming-a-blu-ray-read). **Stall timeout** sets the maximum time without progress. Leave **Eject after a failed job** off to inspect a disc after an incomplete read.
+
+The [size threshold](#iso-size-checks-and-failed-copies) applies only to ISO files. It cannot turn a short video into a complete MKV.
+
+![Automation with separate encode and copy limits, additional attempts and ISO size checks](wwwroot/screenshots/automation.png)
+
+</details>
+
+<details>
+<summary>Network &amp; power, Tools &amp; processes and System · manage the station</summary>
+
+- **Network & power** controls LAN access, proxy trust, login rules and power controls. Configure the listener locally and [review proxy settings](docs/network-login.md) before allowing remote access.
+- **Tools & processes** shows installed versions and missing dependencies. On the station PC, use **Retry** for a failed download. [Monitored programs](#monitor-third-party-processes) can start automatically when enabled.
+- **System** shows Windows, Ruby, Puma, video encoder checks and the [Ruby console](#system-and-ruby-console). For FFmpeg output, open the [job log](#troubleshooting-a-rip).
+
+</details>
+
+<details>
+<summary>Backup &amp; Restore and Updates · protect your configuration</summary>
+
+- **Backup & Restore** exports settings and optionally history and logs. Review the import preview before replacing existing data. The queue and Windows credentials stay separate. See [backup and restore](#backup-and-restore).
+- **Updates** lets you choose a RipStation update source and check Ruby separately. See [updates and removal](#updates-and-removal) for restart and rollback behavior.
+
+</details>
+
+## Installation and startup
+
 ### Installer and video tools
+
+<details>
+<summary>Check the required tools, packages and installer options</summary>
 
 Windows 11 includes Windows PowerShell, curl and tar. The installer needs HTTPS access to GitHub and its download servers, RubyGems, and the providers of the selected video tools. If Windows blocks the installer, check the ZIP's origin and the local execution policy. The installer does not request your Windows password.
 
@@ -168,7 +232,12 @@ The same manifest supplies SHA-256 values for the Puma build inputs, ffi, uutils
 | MVCSource | The installer verifies the plug-in and places it in `tools\mvc` for automatic 3D encodes and test clips. |
 | AviSynth+ x64 | When missing, it installs silently without an automatic reboot. Windows may still ask for administrator approval. |
 
+</details>
+
 ### Startup checks and repair
+
+<details>
+<summary>Understand startup checks and retry a missing download</summary>
 
 Open **Settings → Tools & processes** to check installed tools. At each server start, RipStation checks the tools in this list. It retrieves missing or empty program files in the background and verifies downloads against the checksums in the local package manifest. The dashboard stays available. A drive waits for the tools needed by its job. Other drives can continue.
 
@@ -177,17 +246,52 @@ Open **Settings → Tools & processes** to check installed tools. At each server
 - **Setup ready** means the verified AviSynth+ or MakeMKV installer is available under `tools\setup`. Run the installer on the station PC and restart RipStation. Windows may require confirmation.
 - **Missing** after a repair means a tool is still unavailable. Open **Logs** for the failure reason. On the station PC, click **Retry** next to the tool to repeat just that download. Simulation skips all repairs.
 
+</details>
+
 ### Local startup scripts
+
+<details>
+<summary>Run Ruby scripts in order and write to the station log</summary>
 
 Place trusted Ruby scripts in `scripts\after_tools_ready\` under the RipStation installation folder. Once all required tools are installed and `after_tools_ready` returns successfully, RipStation runs the files once per server start. Simulation skips this step.
 
 Only regular `.rb` files directly in that folder run, in alphabetical order ignoring case. Use names such as `01_prepare.rb` and `02_check.rb` to set the order. RipStation waits for each script to finish before starting the next one. Each runs in a separate process with the station's Ruby, Windows account and installation folder as its working directory. Use `__dir__` for files alongside a script.
 
-Standard output and errors appear in the **Ruby console**. If a script fails, **History & logs → Logs** shows its filename, exit code or signal, and the last 16 KiB of standard error, including any Ruby backtrace. An error starting a script includes the station's exception and backtrace. RipStation continues with the next script.
+Write to **History & logs → Logs** directly from a script. Search for the script filename or filter by level. The same output appears in **Settings → System → Ruby console**. RipStation flushes standard output immediately.
+
+| Call | Log level | When to use it |
+| --- | --- | --- |
+| `puts "Starting"` | Info | Plain progress, including existing scripts |
+| `info "Ready"` | Info | A named step or outcome |
+| `warn "Missing optional file"` | Warning | Something to review |
+| `error "Check failed"` | Error | Report a problem and continue |
+| `debug "Checking the folder"` | Debug | Details for troubleshooting |
+
+Save this example as `scripts\after_tools_ready\01_check.rb`. The three extra methods are available at the top level when RipStation starts the script.
+
+```ruby
+puts "Checking local settings"
+path = File.join(__dir__, "settings.json")
+debug "Checking #{File.basename(path)}"
+if !File.exist?(path)
+  warn "Optional settings file is missing"
+elsif File.readable?(path)
+  info "Settings file is readable"
+else
+  error "Cannot read the settings file"
+end
+```
+
+An `error` message alone lets the script continue. Use `raise "Check failed"` to stop it with a backtrace or `exit 1` to return an error status. RipStation records the filename, exit status or signal and the last 16 KiB of standard error, then runs the next script. Ordinary stdout and stderr lines are logged as Info and Warning respectively. The event log limits ordinary messages to 1,000 characters.
 
 Restrict write access to this folder to trusted users. Keep secrets out of script output and exceptions. Local scripts are ignored by Git and stay in place during application updates.
 
+</details>
+
 ### System and Ruby console
+
+<details>
+<summary>Check system versions, encoder support and console output</summary>
 
 Open **Settings → System** to see the running RipStation version and release stage, the installed release or main commit when available, and the station's Windows edition, release and build. The Ruby card shows the running version, executable path, platform and Puma version. **Installer Ruby** is the fallback version in the local manifest. Use **Settings → Updates** to look up the latest stable build.
 
@@ -199,13 +303,23 @@ The console keeps up to 10,000 lines or 2 MiB in memory, whichever comes first. 
 
 **Settings → System** and **Settings → Tools & processes** show installed tool versions. RipStation checks dd, FFmpeg and FFprobe with their version commands and reads Windows file versions for the other tools. It checks again after a tool file changes. **Version unavailable** means the file is present but did not report a usable version. The check leaves monitored third-party programs alone.
 
+</details>
+
 ### CPU, RAM and GPUs
+
+<details>
+<summary>Read utilization and identify individual adapters</summary>
 
 The header shows CPU, physical RAM and one meter per hardware GPU on the Windows station. RipStation filters out Remote Desktop displays and software renderers. With two GPUs, the four meters share one row or form a two-by-two grid when space is limited.
 
 Hover over **RAM** for used and total memory in GiB or a GPU for its model. GPU load shows the busiest engine on that adapter across all processes. The station samples usage every two seconds for all connected browsers. **0%** indicates an idle or nearly idle GPU. A dash means a reading is unavailable or the first interval is still in progress. Simulation uses sample values.
 
+</details>
+
 ### Monitor third-party processes
+
+<details>
+<summary>Enable a local program and control it from the dashboard</summary>
 
 Some third-party programs needed for ripping cannot be distributed with RipStation. An admin can manage up to 32 programs under **Settings → Tools & processes** on the station PC or from the LAN.
 
@@ -225,7 +339,12 @@ RipStation matches full paths without regard to case in its Windows session. **O
 
 If a program disappears during a rip, the job continues and a warning appears in the activity log. RipStation tries to start the program up to three times, five seconds apart. After three unsuccessful attempts it waits one minute before trying again. An unavailable process list never triggers a start. Older settings with just an EXE name migrate automatically when exactly one running path matches. Otherwise the entry stays disabled until you supply a full path and enable it.
 
+</details>
+
 ## Destinations and SMB credentials
+
+<details>
+<summary>Choose local paths, sign in to a NAS and verify write access</summary>
 
 Paths are relative to the station PC's view of the file system, even when you open the dashboard on another computer. Use absolute local paths such as `D:\Rips\DVD` or UNC paths such as `\\nas\Movies`. A relative path such as `D:Rips` is invalid. Keep media outside the installation folder.
 
@@ -242,7 +361,12 @@ The picker reads directories directly through Windows. Browsing local drives and
 5. Opening a server successfully adds a shortcut. Use the **…** menu to rename or remove it. Removing a shortcut leaves Windows credentials and open sessions intact. If Windows reports **1219**, another account is already connected. Resolve that connection in Windows when no job needs it. RipStation never disconnects other sessions.
 6. Select a share or folder, optionally use **New folder**, then click **Test write**. The test creates a unique file, writes and flushes 1 MiB of random bytes, compares every byte on readback and deletes the file. The result includes write speed and available space. This short test can reflect caching. Testing a destination in Settings creates missing folders and expands templates with sample values.
 
+</details>
+
 ### Example destinations
+
+<details>
+<summary>See suggested output paths and template variables</summary>
 
 | Media | Example folder |
 | --- | --- |
@@ -259,11 +383,18 @@ The picker reads directories directly through Windows. Browsing local drives and
 
 **Settings → Destinations** remembers the ISO and MKV folders separately for each video type. **Test write** checks the visible folder. When upgrading an older configuration, missing 3D and UHD ISO paths inherit the Blu-ray path. Video CDs inherit the data CD path. Set MKV paths separately.
 
-![Full SBS test with Intel QSV, H.265, separate Half and Full SBS suffixes and a ten-minute limit](wwwroot/screenshots/video-destinations.png)
-
 RipStation checks disc profiles, the CD table of contents and directories such as `VIDEO_TS` and `BDMV`. It uses capacity as a fallback for unidentified data media. Blu-ray index version 0300 identifies UHD discs. A 3D content flag or an SSIF file identifies 3D content, which can include bonus material.
 
+</details>
+
+## Jobs and the queue
+
+Use **Dashboard → Mount ISO** for a single image. Use **Jobs** to schedule multiple sources or compare encoder settings. Open a section below for the steps and screenshots.
+
 ### Mounted ISOs
+
+<details>
+<summary>Mount a single image, rip it and eject the drive</summary>
 
 1. In **Settings → Destinations**, check the format and folder for the source disc type. For example, choose **MKV** for Blu-ray to extract titles. Choosing **ISO** creates another ISO.
 2. On the dashboard, click **Mount ISO**. Browse the station's drives or paste a path such as `C:\Images\Sample.iso` or `\\NAS\Films\Sample 3D (2024).iso`. Pasting a folder opens it. Use **Open folder** for a path entered by hand.
@@ -283,7 +414,12 @@ The file browser runs on the RipStation PC. An administrator using the LAN or a 
 
 For a drive already monitored under **Settings → Drives**, use **Eject ISO** on its dashboard card. Confirming also removes that virtual drive from monitoring. During a rip, cancel the job or wait for it to finish before ejecting. **Eject idle drives** skips mounted images.
 
+</details>
+
 ### ISO and folder jobs
+
+<details>
+<summary>Add sources, choose a format and name the movies</summary>
 
 Use **Jobs → Add jobs** for ISO files and for readable Blu-ray, 3D Blu-ray, UHD and DVD folders. RipStation reads a folder in place without creating an ISO or assigning a Windows drive letter. Keep the complete disc structure together, including the playlists, clip information and streams needed for 3D.
 
@@ -293,23 +429,42 @@ Use **Jobs → Add jobs** for ISO files and for readable Blu-ray, 3D Blu-ray, UH
 | DVD | `D:\Films\Example (2024)`, `D:\Films\Example (2024)\VIDEO_TS` or `D:\Films\Example (2024)\VIDEO_TS\VIDEO_TS.IFO` |
 | ISO | `D:\Images\Example (2024).iso` or `\\NAS\Images\Example (2024).iso` |
 
-![Add jobs with a 3D Blu-ray, a Blu-ray, a DVD and an ISO selected on a NAS](wwwroot/screenshots/add-jobs.png)
+![Add jobs with a Blu-ray folder, a DVD folder and two ISO images on a NAS](wwwroot/screenshots/add-jobs.png)
 
 1. Browse or paste a path. Click **Add folder** to scan a collection. **Include subfolders** is on by default. The scan stops at each movie and skips directory junctions. You can also paste several paths, one per line. Each source appears once per selection. Open **Add jobs** again to queue another job for the same source.
 2. Click **Next** to review the selection. **Saved by disc type** keeps the configured output for ISO files. For folders, a saved ISO setting uses **2D MKV · MakeMKV** and the corresponding MKV destination. You can override the format for this batch with either direct FFmpeg mode or choose **3D MKV · Automatic** for side-by-side output from 3D sources. An explicit ISO output is available only for selections containing ISO files alone.
 3. Check the destination, minimum length and the 2D or 3D profile. Click **Add to queue**. For each job, use **Find movie** to [search IMDb](#choose-a-movie-before-or-during-a-rip) or **Edit title** to enter a name and preview it for Windows. The title stays with that job across restarts and requeues, even if several jobs use the same source.
-4. Click **Start queue**. You can still change the movie or title in **Jobs** or on the dashboard while the rip runs. A running folder job has its own dashboard card with the source path, progress and remaining time. The card disappears when the job ends. The result and job log remain available under **Jobs** and **History & logs**.
-5. Use **Up**, **Down**, **Edit** or **Remove** on waiting jobs. **Pause queue** holds new jobs while active rips continue. **Requeue** returns a finished job to the waiting list. Removing a job leaves its source and saved files intact.
+
+![Job settings with a shared output format and minimum title length](wwwroot/screenshots/job-settings.png)
+
+</details>
+
+<details>
+<summary>Order, start and pause jobs · understand which job runs next</summary>
+
+1. Click **Start queue**. You can still change the movie or title in **Jobs** or on the dashboard while the rip runs. A running folder job has its own dashboard card with the source path, progress and remaining time. The card disappears when the job ends. The result and job log remain available under **Jobs** and **History & logs**.
+2. Use **Up**, **Down**, **Edit** or **Remove** on waiting jobs. **Pause queue** holds new jobs while active rips continue. **Requeue** returns a finished job to the waiting list. Removing a job leaves its source and saved files intact.
 
 ![Three Intel QSV quality tests from drive D followed by an ISO, a Blu-ray folder and a DVD folder queued for 2D MKV output](wwwroot/screenshots/iso-jobs.png)
 
 The queue can hold up to 1,000 entries. Each job remembers the format and destination settings from when you added it. RipStation saves the list, order and run state locally. A running queue continues after a restart. Interrupted rips start over. The queue is separate from History and settings backups.
 
+RipStation starts the **first waiting job that can run**. If an earlier job needs a busy drive or all encode slots are taken, a later copy can start first. The **All sources** counts include physical discs. In this example, the audio CD on drive E uses a copy slot outside the batch. The next two tests wait for drive D.
+
+![Running queue showing the active quality test, two waiting tests and three simultaneous copies](wwwroot/screenshots/queue-running.png)
+
+**Pause queue** on the Jobs page controls the batch. If the status says **Station paused**, open **Dashboard → Resume queue**. **Cancel** stops one active job. **Requeue** schedules a fresh run from the beginning. An automatic [read retry](#resuming-a-blu-ray-read) happens inside the current job.
+
 Different sources can run in parallel within the [configured limits](#changing-automation-during-a-rip). Jobs for the same path run one at a time. After each job, the queue waits five seconds before starting another, even if a job failed. In destination templates, `{DRIVE}` expands to `Folder1`, `Folder2` and so on for folder jobs.
 
 Windows mounts queued ISO files read-only. After a failed or cancelled batch job, RipStation also ejects images it mounted itself. Images already mounted in Windows stay attached. If Windows refuses to eject a drive, use **Eject ISO** on its dashboard card.
 
+</details>
+
 ### Compare 2D and 3D quality settings
+
+<details>
+<summary>Create a series of short tests from a drive, image or folder</summary>
 
 Each test reads the same short excerpt of the longest supported title. You can compare the clips on your player before encoding a full movie.
 
@@ -327,7 +482,12 @@ For a drive test, leave the disc in place. Drive tests share the video encode li
 
 Each value creates a separate file. A 2D test at CRF 20 might produce `Sample.2D.H265.CPU.CRF20.Balanced.TEST.mkv`. For 3D, `Sample.FSBS.H265.QSV.ICQ19.Quality.TEST.3D.SBS.mkv` identifies Full SBS, Intel H.265, ICQ 19 and the Quality preset. Half SBS clips use `HSBS`. Enabling Intel compatibility mode adds `IDR2s` before `TEST`.
 
+</details>
+
 ## Output names and movie identification
+
+<details>
+<summary>Rename files and folders and handle duplicate names</summary>
 
 On the dashboard, click the **title or pencil** on a running drive. You can edit the title before a match arrives, after an exact match or when several releases match. The editor follows new results until you start typing. Later matches cannot overwrite your edits. **Details** keeps the original disc label and **History** records the displayed title.
 
@@ -351,7 +511,12 @@ Choose **Settings → General → Identify movies** on the station PC. This affe
 
 Click **Save settings** to apply the choice to new video jobs. Updates preserve your existing source. With IMDb enabled, RipStation selects the first film with a release year in IMDb’s result order. If the disc supplies a year, only films from that year qualify. Check the selection for remakes, box sets and discs with abbreviated labels.
 
+</details>
+
 ### Choose a movie before or during a rip
+
+<details>
+<summary>Search IMDb, review matches and edit the selected title</summary>
 
 1. In **Jobs** or on a dashboard card, click **Find movie** or **Change movie**. A waiting job starts with its saved title, ISO filename without the extension, movie folder name or disc label. You can search before mounting an ISO or reading a disc. Only the search text goes to IMDb.
 2. Enter a title and click **Search IMDb**. This immediately selects the first dated film for the current job, even if automatic lookup is off. Enter `Sample Film (2024)` to filter by year. The list stays open. If nothing matches, the current name stays in place.
@@ -361,7 +526,12 @@ For an ISO queued with **Saved by disc type**, the preview shows the base name u
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 
+</details>
+
 ## Remaining time
+
+<details>
+<summary>Read the estimate for a running job</summary>
 
 The dashboard and **Jobs** show the same countdown, refreshed every two seconds. Each drive measures its own progress every ten seconds. The first estimate needs ten seconds of measurable work. The calculation uses up to 30 intervals from the last five minutes and gives recent intervals more weight.
 
@@ -369,7 +539,12 @@ The clock starts fresh when the operation changes. An ISO uses the copied fracti
 
 **Left in step** means a later operation has no reliable speed yet. Once available, rates from the same rip help estimate repeated work such as additional 3D titles. The station discards these measurements after the attempt. A retry or network wait clears the countdown. After 30 seconds without progress it disappears until fresh measurements are available. This display rule leaves the configured stall timeout unchanged.
 
+</details>
+
 ## Changing automation during a rip
+
+<details>
+<summary>Which changes apply immediately and which wait for the next job?</summary>
 
 **Settings → Automation** lets you run **one video encode and four copies at the same time** by default. Each limit accepts 1 to 10 jobs and applies across physical drives, mounted ISOs, folder jobs and the queue.
 
@@ -388,7 +563,12 @@ Saving preserves the number of retries already used and the time already spent w
 
 Running jobs keep their original ISO reader, destination, video format and video encoding settings through automatic retries. The audio output format can change until the album is saved. Folder templates use the job's start time for dates and times.
 
+</details>
+
 ## ISO size checks and failed copies
+
+<details>
+<summary>Choose a reader and decide when to keep a short ISO</summary>
 
 Choose an **ISO reader** under **Settings → Automation → ISO files**. **Windows Reader** is the default, including after an upgrade. It reads the optical drive through the Windows API, counts the bytes written and flushes the destination before confirming the copy. Select **dd · uutils** to use the bundled `dd.exe` instead. The choice applies to new ISO jobs. RipStation never switches readers during a rip.
 
@@ -406,11 +586,16 @@ The threshold never excuses a read or write error, a nonzero reader exit, an ove
 
 Existing files are never overwritten. A repeat job writes a new numbered copy even if the existing image has the expected byte count. Check free space before repeating a large copy.
 
+</details>
+
 ### Network retries and queue controls
+
+<details>
+<summary>Understand drive detection and network copy checkpoints</summary>
 
 RipStation gives a newly inserted CD, DVD or Blu-ray ten seconds to become ready. If the drive is still busy or temporarily unreadable, RipStation tries again up to ten times at ten-second intervals. The dashboard shows the countdown for each drive. You can eject the disc during detection or cancel a starting job. RipStation checks the original disc identity before starting the copy and stops if the disc has changed.
 
-These initial access checks are independent of the **Retries** setting. Mounted ISOs and regular job retries keep their five-second delay. Folder jobs have no spin-up delay.
+These initial access checks are independent of **Additional attempts**. Mounted ISOs and regular job retries keep their five-second delay. Folder jobs have no spin-up delay.
 
 For UNC destinations, both readers write directly to the share in 512 MiB sections. Each section must finish and flush before the next one starts. Passing the size threshold during an active copy never ends the job early. The size tolerance applies to the whole disc after a short read.
 
@@ -420,13 +605,23 @@ On a connection failure, RipStation waits for the share, checks the disc identit
 
 **Pause queue** keeps current jobs running and holds new ones. By default, RipStation ejects a physical disc after a successful copy. Configure failed-job ejection separately. **Eject idle drives** skips busy drives.
 
+</details>
+
 ## Audio and video extraction
+
+<details>
+<summary>Locate temporary work folders and understand cleanup</summary>
 
 RipStation uses `Video-X-<id>.partial` for MKV titles and `Audio-X-<id>.partial` for audio extraction. The letter identifies the drive and the random ID identifies the attempt. After each attempt, RipStation removes its own empty work folder even when **Keep incomplete files for inspection** is enabled. That option keeps folders containing files or subfolders. Manual skips and cancellations remove the current unfinished MKV and preserve earlier saved titles. [Direct 2D FFmpeg rips](#ffmpeg-for-2d-mkv) can keep a readable partial title after an input error.
 
 At startup, before monitoring begins, RipStation also removes empty work folders left in configured local and network destinations. It follows the configured folder templates and checks only names with a drive letter and a 12-digit hexadecimal ID. It skips files, nonempty folders, links and junctions. **Logs** shows the cleanup count and access errors. Simulation mode skips this cleanup.
 
+</details>
+
 ### Audio CDs
+
+<details>
+<summary>Choose how many times to read a CD and compare the results</summary>
 
 Under **Settings → Audio CDs**, choose an **Audio output format**, then select 3, 5 (default) or 7 total reads including the first. WAV is the default. Saving a new format or changing the active encoder settings applies to all audio jobs until the album is finalized. If a change arrives during encoding, RipStation starts the tracks over from the selected WAV. It keeps the tags, cover and verification results without reading the CD again. Read mode, count and speed settings apply to new jobs.
 
@@ -444,7 +639,12 @@ If moving the finished album fails, RipStation waits five seconds and retries on
 
 Temporary WAVs stay in the audio destination, including when it is a NAS share. Allow up to 7.7 GB per 80-minute disc for seven reads, the combined WAV and a repair copy, plus space for the final tracks. Verification uses the installed CUETools libraries through Windows PowerShell. Online lookups send disc identifiers and request metadata and verification data.
 
+</details>
+
 #### Audio output formats
+
+<details>
+<summary>Choose lossless or lossy output and encoder settings</summary>
 
 The [audio format tables](#audio-extraction) list the available encoders and their defaults. RipStation remembers each format's parameters and includes them in settings backups. The album report records the settings used for the final tracks.
 
@@ -452,7 +652,12 @@ Higher lossless compression can reduce file size at the cost of more processing 
 
 For MP3, choose a constant bitrate (CBR) or variable bitrate (VBR). V0 gives the highest VBR quality. For Ogg Vorbis, higher values improve quality. WMA 2 uses a silent 2,048-frame lead-in to compensate for the first block skipped by the decoder.
 
+</details>
+
 #### Test an encoder
+
+<details>
+<summary>Run an audio comparison and read the frequency plot</summary>
 
 Choose a format and click **Test** before saving. The test uses the values currently shown, leaves active rips and saved settings alone, and requires no disc. One test runs at a time on the station. Temporary files under `tmp/` are removed after the test. The browser receives the measurements only.
 
@@ -469,7 +674,12 @@ Choose a format and click **Test** before saving. The test uses the values curre
 
 If the difference is digital silence (−∞ dBFS), only the original curve is drawn. **Level difference only** means the samples matched exactly after RMS adjustment. A nonzero difference includes both missing content and added artifacts. Its level alone cannot predict whether you will hear it.
 
+</details>
+
 #### Audio CD speed control
+
+<details>
+<summary>Request repeat speeds and compare actual drive performance</summary>
 
 Under **Settings → Audio CDs → Repeat speeds**, select the drive by letter and model. Each drive can use a fixed speed or a different speed per repeat. The default sequence is 4×, 8×, 2×, 4×, 8×, 2×. RipStation requests a separate sector read between passes to displace cached data. Drive firmware controls caching and actual speed. Changes apply to the next job.
 
@@ -483,7 +693,12 @@ RipStation uses the [Windows CD-ROM speed commands](https://learn.microsoft.com/
 
 To check a drive, choose **Always read multiple times**, **3 reads** and **Fixed speed** at 4×. Compare the first read with reads 2 and 3 of the same CD in **Audio report**. The report shows the drive model, requested limit, accepted command or Windows error, and the average CUETools read rate. The 20% tolerance is a diagnostic threshold. Secure reads and retries affect throughput. A low average alone cannot confirm the spindle speed.
 
+</details>
+
 #### Album tags and front covers
+
+<details>
+<summary>Select an album and embed its metadata</summary>
 
 **Look up album tags and front cover** is on by default under **Settings → Audio CDs**. During extraction RipStation sends a disc ID to [MusicBrainz](https://musicbrainz.org/) and requests the chosen release's front image from the [Cover Art Archive](https://coverartarchive.org/). Neither service needs an API key. The audio stays on the station and its configured destination.
 
@@ -495,7 +710,12 @@ RipStation saves each track as `NN - Artist - Title.ext`, for example `01 - Arti
 
 Each track receives available title, artist, album artist, album, track and disc numbers, date, genre, identifiers supported by its container and front artwork. All ten output formats support embedded front covers. A downloaded cover is also saved as `cover.jpg` for players that ignore embedded artwork. The audio report lists the source, cover status and saved track titles.
 
+</details>
+
 ### Video discs
+
+<details>
+<summary>Review supported titles and tracks for MakeMKV and video CDs</summary>
 
 Under **Settings → Destinations**, choose ISO, MakeMKV, FFmpeg (Lossless) or FFmpeg (Compressed) separately for DVD-Video, Blu-ray and UHD. For MKV output, RipStation saves qualifying titles in one folder per disc. The minimum title length defaults to 10 minutes. Lower the threshold for short episodes. Longer extras may also qualify. History and Logs show the verified number of saved titles or the exit code and readable error message.
 
@@ -507,7 +727,12 @@ RipStation replaces MakeMKV's placeholder prefix with the final movie name. For 
 
 For MakeMKV and video CD jobs, RipStation checks the exit code, title count and MakeMKV completion report where applicable. FFprobe checks each container, video stream and duration. RipStation publishes the folder after all checks pass. These checks do not establish that every frame plays correctly.
 
+</details>
+
 #### FFmpeg for 2D MKV
+
+<details>
+<summary>Select lossless or compressed video and understand verification</summary>
 
 Choose **MKV · FFmpeg (Lossless)** to copy the original video without re-encoding. Video compression is opt-in. Updating keeps existing ISO and MakeMKV selections. Direct FFmpeg reads a supported disc, mounted ISO or disc folder in place. The MKVs are staged in the destination, including on network shares.
 
@@ -524,20 +749,35 @@ Choose **MKV · FFmpeg (Compressed)** to re-encode only the video. Under **FFmpe
 - **Additional UHD video streams.** Lossless mode keeps recognized H.264 picture-in-picture streams as separate, selectable video tracks. The disc's interactive overlay controls are unavailable in MKV. If mkvmerge is missing, the streams cannot be paired or verification fails, the affected title fails without an HDR10 fallback. See **Job log** for stream IDs, codecs and resolutions. For a missing tool, use **Settings → Tools & processes → MKVToolNix → Retry** on the station PC.
 - **Test clip only.** Set a duration from 1 to 240 minutes. The default is 10. FFmpeg reads the beginning of the longest supported 2D title with a time limit and writes a single `Sample Film (2024).TEST.mkv`. A short title ends sooner. Use [Quality tests](#compare-2d-and-3d-quality-settings) to compare several values.
 - **Damaged packets.** For full 2D rips in either FFmpeg mode, FFmpeg discards packets flagged as corrupt and continues reading the same title. A full-length MKV that passes the remaining checks keeps its normal filename. **Completed with errors** shows the first reported error, the saved duration and the expected duration. A tilde marks an estimated position. Check playback near that time. A dropped packet may leave a brief glitch even at 100% duration.
-- **Early end.** After a read failure or early end of input, RipStation keeps a title that falls short by at least one second as `Sample Film (2024)_t00.incomplete.mkv` if FFprobe can decode a video frame at the start and the other checks pass. The job counts as completed with errors. **Job log** lists each affected title. Test clips and dual-layer Dolby Vision merges retain their stricter checks.
+- **Early end.** After a read failure or early end of input, RipStation keeps a title that falls short by at least one second as `Sample Film (2024)_t00.incomplete.mkv` if FFprobe can decode a video frame at the start and the other checks pass. The job shows **Incomplete**. See [automatic read retries](#resuming-a-blu-ray-read). **Job log** lists each affected title. Test clips and dual-layer Dolby Vision merges retain their stricter checks.
 - **Other errors.** Multi-angle titles and DVD titles spanning several program chains are unsupported. For a short single-clip Blu-ray title, the clip must start at the playlist cut. A write failure or failed verification discards the affected MKV. RipStation continues with the next selected title. If some titles pass and others fail, the job shows **Completed with warnings**.
 
+</details>
+
 ## 3D Blu-ray
+
+<details>
+<summary>Choose an output for a 3D source</summary>
 
 Under **Settings → Destinations → 3D Blu-ray**, choose **ISO**, **2D MKV · MakeMKV**, either [2D FFmpeg mode](#ffmpeg-for-2d-mkv) or **3D MKV · Automatic**. All 2D choices use the base view and the regular **Blu-ray MKV** destination. Save the settings before inserting the disc or mounting the image.
 
 Older settings, backups and waiting ISO jobs that used a separate desktop encoder now use automatic 3D MKV encoding with their saved destination, layout, codec and quality.
 
+</details>
+
 ### 2D MKV · MakeMKV
+
+<details>
+<summary>Extract the 2D base view</summary>
 
 RipStation saves all titles that meet the MakeMKV minimum duration in the **Blu-ray MKV** folder. This folder is shared with ordinary Blu-rays, even if their current output format is ISO. FFmpeg copies the H.264 base view without re-encoding and preserves the audio, subtitles and chapters that MakeMKV extracted. Allow temporary space for one additional title at a time in the destination folder.
 
+</details>
+
 ### 3D MKV · Automatic
+
+<details>
+<summary>Set up automatic side-by-side video and choose an encoder</summary>
 
 Enter a dedicated 3D destination and choose **Half SBS** or **Full SBS**, **H.264** or **H.265**, and a **Video encoder**. The default is Half SBS, H.264, CPU, Balanced and High. Older settings, backups and queued jobs keep their CPU encoding and CRF.
 
@@ -570,7 +810,12 @@ On Windows the limit applies to committed process memory, including AviSynth and
 
 During a 2D or 3D encode, **Job log** records FFmpeg's private committed memory, available physical RAM and remaining system commit at startup and every five seconds. Dedicated and shared GPU usage for that process appear separately when the driver exposes those counters. Shared GPU usage can overlap system memory.
 
+</details>
+
 ### SBS filename suffix
+
+<details>
+<summary>Set the Half SBS and Full SBS player markers</summary>
 
 Under **Settings → Destinations → 3D Blu-ray**, choose **3D MKV · Automatic**. RipStation remembers **Half SBS suffix** and **Full SBS suffix** separately. The filename preview follows the selected layout. The defaults use the following naming convention for R_volution and Zappiti players.
 
@@ -583,7 +828,12 @@ Leave a field blank to omit that layout's marker. You can override the defaults 
 
 [Kodi](https://github.com/xbmc/xbmc/blob/006bd4585835b5518296b8a63934da96e21d42cf/xbmc/settings/AdvancedSettings.cpp#L617-L618) and [Jellyfin](https://github.com/jellyfin/jellyfin/blob/c8635f98cac37ff11f35db4792d554e54716acd2/Emby.Naming/Common/NamingOptions.cs#L755-L761) also recognize these filename tokens. Check a short clip on your own player to confirm automatic detection with its firmware.
 
+</details>
+
 ### 3D test clip
+
+<details>
+<summary>Limit the read and check playback before a full encode</summary>
 
 1. Choose **3D MKV · Automatic** and enable **Test clip only**. Set **Test duration (minutes)** to a whole number from 1 to 240. The default is **10 minutes**. Save the settings before inserting the disc. You can also set the duration for individual [ISO and folder jobs](#iso-and-folder-jobs).
 2. RipStation excludes detected loops and selects the longest supported 3D playlist that is at least as long as your test. The minimum length for full titles is independent of this setting. A single test creates one MKV. To compare several settings, use [Quality tests](#compare-2d-and-3d-quality-settings).
@@ -592,7 +842,12 @@ Leave a field blank to omit that layout's marker. You can override the defaults 
 
 A missing safe cut, incompatible timeline or overlong output stops the test. There is no automatic fallback to a full rip or ISO. Physical discs stay loaded. RipStation ejects newly mounted ISOs after a successful test. For a dashboard test, move or rename an existing test file before repeating it. Queued test jobs use numbered names when needed.
 
+</details>
+
 ### Full encode
+
+<details>
+<summary>Review title selection, tracks, chapters and error handling</summary>
 
 Select **3D MKV · Automatic**, turn off **Test clip only** and save. Insert a readable 3D Blu-ray, mount an ISO or start an [ISO or folder job](#iso-and-folder-jobs). After a test, click **Run again** if the physical disc is still loaded. No desktop interaction or manual video extraction is needed.
 
@@ -620,7 +875,12 @@ After a read, encode or verification failure, RipStation deletes the affected in
 
 **Supported layouts.** Both views must be separately readable as M2TS clips with matching timelines. Multi-angle or unpaired playlists, SSIF-only sources and changing track layouts are unsupported. Check Logs for skipped playlists. A missing required track or chapter fails verification for that title. If no supported playlist meets the minimum duration, the job reports a failure. The [test clip](#3d-test-clip) also requires compatible time indexes for both eyes.
 
+</details>
+
 ## Admin password and reset
+
+<details>
+<summary>Set or reset the admin password and manage saved sessions</summary>
 
 See the [network and sign-in guide](docs/network-login.md) for the login log, sessions, proxy configuration, whitelist and lockout recovery.
 
@@ -634,7 +894,12 @@ By default, the session ends after 12 hours or when RipStation restarts. On a tr
 
 Use **Sign out** in the footer or **System controls** to revoke this browser's session immediately. A password reset revokes all sessions. Signing out leaves rips running. The browser stores a random token in an HttpOnly cookie. RipStation stores only a verifier and expiry for each remembered session. Settings exports, imports and recovery copies exclude both admin and session files.
 
+</details>
+
 ## Network access and power
+
+<details>
+<summary>Configure the listener and station power controls</summary>
 
 Puma listens on `127.0.0.1` by default. Open **Settings → Network & power** on `127.0.0.1` to allow private IPv4 clients, change the port or add hostnames without port numbers. Restart RipStation after network changes. Limit Windows Firewall access to the trusted LAN or reverse proxy. RipStation does not create firewall rules.
 
@@ -642,7 +907,12 @@ Puma runs inside the station process with up to 24 request threads. All browser 
 
 Only the local interface can enable or disable power controls. Once enabled, the dashboard offers shutdown, reboot and shutdown after current jobs, each with confirmation. Scheduled shutdown waits for jobs to finish even if some fail. The fullscreen button uses the browser's fullscreen mode.
 
+</details>
+
 ### Password transport and reverse proxies
+
+<details>
+<summary>Protect remote access and configure proxy headers</summary>
 
 An admin can start or stop Windows programs and change their arguments. Keep the station off the public internet and use HTTPS through a trusted reverse proxy. Preserve the `Host` header, add the hostname in RipStation, set `X-Forwarded-Proto: https` and serve the app at `/`.
 
@@ -650,7 +920,12 @@ The browser encrypts admin setup, sign-in, SMB credentials and TMDB token reques
 
 This extra layer protects these fields against passive inspection. Plain HTTP still exposes the session cookie and allows an active attacker to replace the page or its JavaScript. Keep the proxy-to-station link on a trusted network. Use HTTPS for the entire route if that link crosses an untrusted network.
 
+</details>
+
 ### Client addresses and sign-in protection
+
+<details>
+<summary>Manage trusted addresses and login restrictions</summary>
 
 Open **History & logs → Login log** to see successful and failed sign-ins with station time and client IP. Search by address, filter by result and select **Whitelist**, **Soft lock** or **Hard lock** on a row. Check **Your IP** before blocking an address.
 
@@ -658,7 +933,12 @@ Any signed-in admin can edit the full **IP whitelist** under **Settings → Netw
 
 Configure **Trusted reverse proxies** directly on the station PC. Verify **Your client IP** through the proxy before applying rules. Without a trusted proxy entry, clients behind it share a failure counter. See [proxy configuration](docs/network-login.md#reverse-proxy), [address formats and precedence](docs/network-login.md#access-rules) and [lockout recovery](docs/network-login.md#recovery).
 
+</details>
+
 ## Maintenance
+
+<details>
+<summary>Find settings, logs, backups and local data files</summary>
 
 | Location | Contents |
 | --- | --- |
@@ -677,7 +957,12 @@ Configure **Trusted reverse proxies** directly on the station PC. Verify **Your 
 | `logs/launcher.log`, `logs/startup.log` and `logs/stdout.log` | Launcher, startup and console diagnostics |
 | `.releases` | Previous application or runtime files |
 
+</details>
+
 ### Backup and restore
+
+<details>
+<summary>Export settings, preview imports and restore the previous configuration</summary>
 
 1. Save any pending changes and open **Settings → Backup & Restore**. **Export JSON** includes all saved settings. **Include history** and **Include logs** independently add stored jobs and operational logs. The login log, lock rules and failed-attempt counts stay on the station. Both are off by default. Keep the file private. It can contain paths, hostnames and job details. Media, Windows credentials, admin credentials and the TMDB token are excluded.
 2. With the station idle, select a trusted RipStation JSON file up to 64 MiB. Click **Preview changes**. Review the current and incoming settings and the record counts. Check EXE paths and arguments carefully. A restore can start or stop programs immediately. A remote import can replace the IP whitelist. The LAN switch, hostnames, port, trusted proxies, power and movie lookup settings require a local import.
@@ -685,7 +970,59 @@ Configure **Trusted reverse proxies** directly on the station PC. Verify **Your 
 
 Each import first saves the previous settings and affected records in `backups/before-import.json`. RipStation rolls back a failed replacement. To undo a successful import, select that recovery file and review it like any other backup. The next import replaces the recovery copy. Ordinary settings saves leave it untouched. When you import a compatible older backup, RipStation keeps the current values for settings introduced later, including audio options and monitored processes.
 
+</details>
+
+## Troubleshooting a rip
+
+<details>
+<summary>Find a short video, identify the affected title and check the saved duration</summary>
+
+1. Open **History & logs → History**. Select the drive or folder and choose **Incomplete** in the results filter. For a running job, use **Dashboard → Details → Job log** or click **Job log** on its row in **Jobs**.
+2. Compare **Reached** with the expected title length. In the example, playback ends at **00:08:04.276** out of **01:25:03.015**. The duration beside the drive name is the elapsed job time.
+3. Check each affected playlist in **Job log**. A job with several titles shows **Incomplete** if any saved title is short. Other verified MKVs stay in the folder.
+
+| Result | What to check |
+| --- | --- |
+| **Incomplete** | A readable title ended at least one second early. Look for `.incomplete.mkv`. The file is a partial copy. |
+| **Completed with errors** | The title reached its expected duration within tolerance. Check playback near the first reported error. A dropped packet may affect picture or sound. |
+| **Completed with warnings** | Review the summary for other titles that failed or were excluded. |
+| **Failed** | Open the job log to see what prevented the job from finishing. |
+
+![History for drive D comparing a short MKV with a full-length damaged title and a verified title](wwwroot/screenshots/history.png)
+
+</details>
+
+<details>
+<summary>Open the job log, trace a retry and download diagnostics</summary>
+
+1. In **History**, click **Job log** on the affected row. After ejection, **Jobs → Recent drive rips** and **Dashboard → Last rip** also link to retained logs.
+2. Find the playlist number, then read the lines just before the first error. **Retrying 2D input** shows the attempt and byte count. **Resuming at byte** means the overlap matched. **Input stopped** means reading could not continue. An FFmpeg exit code of zero can still accompany an early end.
+3. Click **Refresh** while the job runs. Use **Download full log** if the first error has scrolled out of the last 192 KiB. Check the file for private paths and names before sharing.
+4. For recurring issues, select the drive in **History & logs** and open **Drive text log**. Compare the same position across attempts. **Logs** contains station events, including startup scripts. **Login log** covers sign-ins.
+
+![Example job log with the retry position, overlap check and final incomplete duration](wwwroot/screenshots/job-log.png)
+
+</details>
+
+### Resuming a Blu-ray read
+
+<details>
+<summary>How automatic retries work and when a new rip is required</summary>
+
+For a full **2D MKV · FFmpeg (Lossless)** Blu-ray copy, set **Settings → Automation → Additional attempts** to 1–10 before starting. The default is one. When FFprobe reports the input byte length, RipStation keeps the MKV writer open. If the reader ends before that byte count, RipStation waits five seconds, checks the source, then reopens it just before the interruption.
+
+The Blu-ray reader may land on an earlier access point. RipStation searches up to 32 MiB of lead-in for the exact join. It compares the last complete 192 KiB block and any partial block byte for byte. Only new bytes reach the writer. This keeps the original packet timing and avoids a second copy of the movie. A changed disc, a mismatched overlap or an exhausted retry budget stops recovery. A persistent read error can still leave a short file. RipStation never fills missing video with guesses.
+
+The checkpoint lives only in the running job. **Run again**, **Requeue** and a server restart start from the beginning. They cannot extend a previously saved `.incomplete.mkv`. An input with unknown size, a short title whose entire source was already read, DVD, MakeMKV, dual-layer Dolby Vision merges, compression and test clips do not use this retry path. [Network ISO copies](#network-retries-and-queue-controls) have their own checkpoints.
+
+An incomplete physical rip follows **Eject after a failed job**. A single ISO mounted through the dashboard stays available for inspection. Batch images follow the [queue ejection rules](#iso-and-folder-jobs).
+
+</details>
+
 ### History, logs and counters
+
+<details>
+<summary>Find earlier drive jobs, export records and manage retention</summary>
 
 Open **History & logs**. **History** and **Logs** each display up to 500 recent entries and export the filtered view as JSONL. The separate [Login log](docs/network-login.md#login-log) shows the latest 500 sign-in attempts to signed-in admins.
 
@@ -699,9 +1036,14 @@ After you eject a disc, open **Last rip → Job log** on the drive card. The pre
 
 Choose **Delete … older than 24 hours** or **Delete all …** and confirm. Deletion covers the entire section, including rows hidden by filters. Deleting logs also removes matching login entries and job and drive text logs. Access rules and failed-attempt counts stay in place. The 24-hour window uses the entry time. Older console logs without timestamps use the file modification time when no previous timestamp is available. The configured log retention period applies to job files by their last modification date.
 
-**Completed** and **Failed** count all stored history records and update after deletion or import. Clearing logs leaves the counters unchanged. Clearing history preserves media files and removes the corresponding rename controls. Saved backups are unaffected.
+**Completed** and **Failed** count stored history records and update after deletion or import. The Completed counter includes saved partial videos. Use the **Incomplete** filter in History to review them separately. Clearing logs leaves the counters unchanged. Clearing history preserves media files and removes the corresponding rename controls. Saved backups are unaffected.
 
-### Updates and removal
+</details>
+
+## Updates and removal
+
+<details>
+<summary>Update RipStation or Ruby, or remove the installation</summary>
 
 Open **Settings → Updates**. By default **Check and notify** checks the latest public GitHub release at startup and every 24 hours. Choose **Disabled** to stop automatic checks. You can also follow pre-releases or `main`. Click **Save settings** to apply these preferences. A dashboard link announces a new build. Only an administrator can confirm an installation.
 
@@ -727,7 +1069,12 @@ Updates keep your settings, admin password, remembered sessions, job history and
 
 If a drive cannot be opened, check device permissions in the station account. For destination errors, verify the path and permissions in File Explorer using that same account. If the HTTP port is in use, stop the station and edit the port in `config/settings.json`.
 
+</details>
+
 ## Development and tests
+
+<details>
+<summary>Run the simulation and local test suites</summary>
 
 On an installed Windows station run `runtime\bin\ruby.exe app\ripstation.rb --demo`. On Linux, install Puma with Ruby development headers and a C compiler available.
 
@@ -772,3 +1119,5 @@ The tests use real dd, FFmpeg and FFprobe with sample files and simulate disc ex
 GitHub Actions runs the Ruby tests and a Windows runtime check. The disposable Windows runner mounts a small ISO created by the test, reads its contents and checks that only the requested image can be ejected. It also checks the FFmpeg encoder list, runs the startup probes, installs AviSynth+ and tests both codecs with the MVCSource AVC/MVC fixture. Hosted runners can report unavailable GPUs. Verify hardware encoding on the station with a short test clip. A 2D test compares decoded video checksums for the lossless copy and checks tracks and chapters in both modes. A two-clip automatic 3D encode checks packet order, four audio tracks, three PGS tracks, chapter marks and MKV naming. Physical drive tests simulate driver responses. Verify physical hardware and NAS access on the station itself. Pushing a version tag matching `VERSION` runs the release workflow.
 
 Tabler Core 1.8.4 and Tabler Icons 3.60.0 are bundled locally. Their MIT licenses are in [wwwroot/vendor](wwwroot/vendor). The password transport uses a local bundle of [Noble libraries and licenses](wwwroot/vendor/Noble-LICENSE.txt). No JavaScript runs from a CDN.
+
+</details>

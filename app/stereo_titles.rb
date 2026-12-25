@@ -50,12 +50,13 @@ module RipStation
       end
     end
 
-    def check_skip!(verified: false, warning: nil)
+    def check_skip!(verified: false, warning: nil, incomplete: false)
       @lock.synchronize do
         raise Skip if @current[:state] == 'skipping'
         if verified
           @current[:state] = warning ? 'damaged' : 'completed'
           @current[:error] = warning if warning
+          @current[:incomplete] = true if incomplete
         end
       end
     end

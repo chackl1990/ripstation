@@ -55,7 +55,7 @@ module RipStation
           # A shutdown may have happened between history and queue writes.
           completed = journal.jobs.find { |job| row[:job_id] && job[:job_id] == row[:job_id] && job[:state] == 'completed' }
           if completed
-            row.merge!(completed.slice(:state, :message, :path, :stereo_warning, :video_errors))
+            row.merge!(completed.slice(:state, :message, :path, :stereo_warning, :video_errors, :video_incomplete))
           else
             row.merge!(state: 'waiting', message: 'Interrupted. Will restart from the beginning.')
           end
@@ -269,7 +269,7 @@ module RipStation
     end
 
     def finish(row, result)
-      row.merge!(result.slice(:state, :message, :path, :display_title, :stereo_warning, :video_errors))
+      row.merge!(result.slice(:state, :message, :path, :display_title, :stereo_warning, :video_errors, :video_incomplete))
       unless row[:state] == 'waiting'
         row.delete(:movie_search)
         row.delete(:imdb_matches)

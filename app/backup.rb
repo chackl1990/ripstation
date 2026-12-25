@@ -10,7 +10,7 @@ module RipStation
     LIMIT = 64 * 1024 * 1024
     JOB_FIELDS = %w[time drive label kind state message duration].freeze
     JOB_STATES = %w[completed failed skipped cancelled external].freeze
-    LEVELS = %w[info success warning error].freeze
+    LEVELS = %w[info debug success warning error].freeze
     module_function
 
     def encode(data)
@@ -60,7 +60,7 @@ module RipStation
       end
       if doc.key?('history')
         records!(doc['history'], 'history') do |job|
-          object!(job, JOB_FIELDS, %w[path bytes size size_warning suggestions audio_warning stereo_warning video_errors audio_report display_title log_id drive_rip])
+          object!(job, JOB_FIELDS, %w[path bytes size size_warning suggestions audio_warning stereo_warning video_errors video_incomplete audio_report display_title log_id drive_rip])
           raise Problem unless [true, false].include?(job.fetch('drive_rip', false))
           if job.key?('log_id')
             id = job['log_id']
@@ -69,7 +69,9 @@ module RipStation
           raise Problem if job.key?('display_title') && !job['display_title'].is_a?(String)
           raise Problem unless [true, false].include?(job.fetch('audio_warning', false))
           raise Problem unless [true, false].include?(job.fetch('stereo_warning', false))
-          raise Problem unless [true, false].include?(job.fetch('video_errors', false))
+          %w[video_errors video_incomplete].each do |flag|
+            raise Problem unless [true, false].include?(job.fetch(flag, false))
+          end
           audio_report!(job['audio_report']) if job.key?('audio_report')
           titles = job.fetch('suggestions', [])
           raise Problem unless titles.is_a?(Array) && titles.size <= 7 && titles.all? { |s| s.is_a?(String) && s.size <= 255 }

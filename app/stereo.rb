@@ -45,6 +45,7 @@ module RipStation
       elapsed = 0
       issues = []
       missing_seconds = 0.0
+      incomplete_count = 0
       bytes = verified = skipped = deselected = 0
       plans.each_with_index do |plan, index|
         check!
@@ -83,7 +84,10 @@ module RipStation
           issue = yield plan, file, report
           bytes += File.size(issue.is_a?(TitleIssue) ? issue.path(file) : file)
           if issue.is_a?(TitleIssue)
-            missing_seconds += plan.seconds - issue.seconds if issue.incomplete
+            if issue.incomplete
+              missing_seconds += plan.seconds - issue.seconds
+              incomplete_count += 1
+            end
             issues << issue.message
             @log.call(issue.message)
           else
@@ -124,6 +128,7 @@ module RipStation
       summary = []
       summary << "#{verified} verified #{kind} #{verified == 1 ? 'title' : 'titles'}" if verified.positive?
       summary << "#{issues.size} saved with errors" if issues.any?
+      summary << "#{incomplete_count} incomplete" if incomplete_count.positive?
       summary << "#{failures.size} failed" if failures.any?
       summary << "#{loops} #{loops == 1 ? 'loop' : 'loops'} skipped" if loops.positive?
       summary << "#{deselected} deselected" if deselected.positive?
@@ -134,7 +139,10 @@ module RipStation
       result = { state: 'completed', bytes: bytes, path: target, title_prefix: prefix, title_tag: tag,
                  stereo_warning: failures.any? || issues.any?, message: summary.join(' · ') }
       result[:video_errors] = true if issues.any?
-      result[:percent] = (100 * (elapsed - missing_seconds) / elapsed).clamp(0, 99.9) if missing_seconds.positive?
+      if missing_seconds.positive?
+        result[:video_incomplete] = true
+        result[:percent] = (100 * (elapsed - missing_seconds) / elapsed).clamp(0, 99.9)
+      end
       result
     end
 
@@ -158,7 +166,7 @@ module RipStation
       @job_log&.start_encode
       issue = yield
       issue = nil unless issue.is_a?(TitleIssue)
-      @active_titles&.check_skip!(verified: true, warning: issue&.message)
+      @active_titles&.check_skip!(verified: true, warning: issue&.message, incomplete: issue&.incomplete)
       if issue&.incomplete
         begin
           Output.move(file, issue.path(file))

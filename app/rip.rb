@@ -98,7 +98,7 @@ module RipStation
 
     # Drain both pipes while the child is alive. Never wait for a newline:
     # dd and CUETools overwrite progress lines with carriage returns.
-    def execute(argv, dir, quiet: false, error_text: nil, capture: 16_384, stereo: false, video_profile: nil)
+    def execute(argv, dir, quiet: false, error_text: nil, capture: 16_384, stereo: false, video_profile: nil, source: nil)
       windows_reader = argv[1] == WINDOWS_ISO_READER
       program = windows_reader ? 'Windows Reader' : File.basename(argv.first)
       if @job_log && argv.first == @tools[:ffmpeg] && argv.include?('-xerror')
@@ -118,7 +118,7 @@ module RipStation
       previous = nil
       status = nil
       Open3.popen2e(*argv, chdir: dir) do |stdin, io, waiter|
-        stdin.close
+        source ? source.start(stdin) : stdin.close
         reader = Thread.new do
           io.binmode
           loop do
@@ -148,9 +148,11 @@ module RipStation
           rescue Errno::ESRCH
             # The child exited between the check and the signal.
           end
+          source&.stop
           reader.join
         end
       end
+      ffmpeg.input_errors[:read_failed] = true if source&.failed
       text = output.force_encoding('UTF-8').scrub
       code = status.exitstatus || "signal #{status.termsig}"
       ffmpeg&.write("FFmpeg exit #{code}")

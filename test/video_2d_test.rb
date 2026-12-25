@@ -31,10 +31,15 @@ class Video2DTest < Minitest::Test
     assert_empty Dir.glob(File.join(@root, '*.partial'))
   end
 
+  def test_resuming_a_short_read_preserves_all_tracks_and_timestamps
+    VideoDiscFixture.check_resume(@tools, @root)
+  end
+
   def test_discard_corrupt_packets_and_keep_decodable_short_titles
     result = VideoDiscFixture.check_recovery(@tools, @root)
     assert_equal 'completed', result[:state]
     assert result[:stereo_warning]
+    assert result[:video_incomplete]
     assert_includes result[:message], '2 saved with errors'
     assert_includes result[:message], '1 verified 2D title'
     assert_match(/First error in stream 0 at 00:00:0[89]\./, result[:message])
@@ -286,7 +291,8 @@ class Video2DTest < Minitest::Test
                         'height' => 1080, 'pix_fmt' => 'yuv420p', 'avg_frame_rate' => '24000/1001' }] }
     end
     calls = []
-    task.define_singleton_method(:write_video) do |_dir, args, _duration, _report|
+    task.define_singleton_method(:write_video) do |_dir, args, _duration, _report, source|
+      raise if source
       calls << args
       raise Cancelled
     end

@@ -149,10 +149,11 @@ class BackupTest < Minitest::Test
 
   def test_video_read_errors_survive_history_restore
     @journal.finish(job('completed').merge(kind: 'bluray_video', stereo_warning: true, video_errors: true,
-                                           message: 'Saved as .incomplete.mkv'))
+                                           video_incomplete: true, message: 'Saved as .incomplete.mkv'))
     doc = export(history: true)
     restore(doc)
     assert @journal.jobs.first[:video_errors]
+    assert @journal.jobs.first[:video_incomplete]
     assert_equal 'Saved as .incomplete.mkv', @journal.jobs.first[:message]
     doc['history'].first['video_errors'] = 'yes'
     assert_raises(Problem) { BackupFormat.validate(doc, @settings) }

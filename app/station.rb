@@ -939,9 +939,10 @@ module RipStation
       image = @lock.synchronize { @images[letter] }
       batch = image&.dig(:batch_id)
       direct = disc[:batch_id] && !batch
-      ejected = !direct && image&.fetch(:created) && !image[:replaced] && (batch || (success && !cancel.call)) &&
+      complete = success && !result[:video_incomplete]
+      ejected = !direct && image&.fetch(:created) && !image[:replaced] && (batch || (complete && !cancel.call)) &&
                 eject_completed_image(letter, image)
-      eject = success ? 'eject_success' : 'eject_error'
+      eject = complete ? 'eject_success' : 'eject_error'
       if !preview && !disc[:mounted] && !disc[:folder] && !cancel.call && automation[eject] && same_disc?(disc)
         begin
           # Probing a busy drive can take time. Honor changes during the probe.
@@ -966,9 +967,10 @@ module RipStation
         end
         row[:percent] = result.fetch(:percent, 100) if success && !result[:size_warning]
         @requests.delete(letter) if @requests[letter] == 'cancel'
-        job_log.write([row[:state], row[:message], row[:path]].compact.join(' · '))
+        outcome = row[:video_incomplete] ? 'incomplete' : row[:state]
+        job_log.write([outcome, row[:message], row[:path]].compact.join(' · '))
         job = row.slice(:log_id, :label, :display_title, :kind, :state, :message, :path, :bytes, :size,
-                        :size_warning, :stereo_warning, :video_errors, :audio_report, :audio_warning)
+                        :size_warning, :stereo_warning, :video_errors, :video_incomplete, :audio_report, :audio_warning)
         job[:drive_rip] = !disc[:batch_id] && !disc[:folder] && !disc[:mounted]
         job.merge!(row.slice(:job_id, :suffix, :suggestions)) if row[:job_id]
         @journal.finish(job.merge(

@@ -70,6 +70,65 @@ module VideoDiscFixture
     end
   end
 
+  # Probe a full title but end just the first reader mid-packet, with
+  # exit code zero. Compare every saved track against an uninterrupted rip.
+  def check_resume(tools, root)
+    stream = File.join(root, 'BDMV', 'STREAM', '00000.m2ts')
+    FileUtils.mkdir_p(File.dirname(stream))
+    SparsePGS.build(tools[:ffmpeg], stream, seconds: 24, size: '160x96')
+    cut = RipStation::VideoReader::BLOCK * 3 + 123
+    partial = File.join(root, 'short.bin')
+    File.binwrite(partial, File.binread(stream, cut))
+    raise 'Test title too short' unless File.size(stream) > cut
+    disc = { kind: 'bluray_video', folder: root, root: root, label: 'Sample', letter: 'Folder1' }
+    cfg = RipStation::DEFAULTS.merge('paths' => { 'bluray_video_mkv' => root }, 'min_minutes' => 0,
+                                     'video_formats' => { 'bluray_video' => 'ffmpeg_copy' })
+    original = RipStation::Task.new(tools, disc, cfg.merge('retries' => 0), -> { false }, ->(_) {}) { |_| }
+    video = original.video_info(root, ['-i', stream]).fetch('streams').first
+    start = (Float(video.fetch('start_time')) * RipStation::BlurayIndex::CLOCK).round
+    playlist(root, 1, ['00000'], start: start, seconds: 24, chapters: [0, 12], languages: SparsePGS::LANGUAGES)
+    reference = Dir[File.join(original.run[:path], '*.mkv')].fetch(0)
+    [:resume, :preroll, :mismatch, :persistent, :removed].each do |scenario|
+      offsets = []
+      log = []
+      worker = RipStation::Task.new(tools, disc, cfg, -> { false }, ->(msg) { log << msg },
+                                    same_disc: -> { scenario != :removed }) { |_| }
+      worker.define_singleton_method(:video_reader) do |plan, layout|
+        reader = super(plan, layout)
+        def reader.wait_before_retry = nil
+        reader.define_singleton_method(:command) do |offset|
+          offsets << offset
+          args = super(offset)
+          args[args.index('-i') + 1] = partial if offsets.one? || scenario == :persistent
+          # A Blu-ray reader can seek to an earlier access point. A
+          # seek past the boundary must never be treated as a match.
+          if offset.positive?
+            args[args.index('-skip_initial_bytes') + 1] = (offset - 24_384).to_s if scenario == :preroll
+            args[args.index('-skip_initial_bytes') + 1] = (offset + 192).to_s if scenario == :mismatch
+          end
+          args
+        end
+        reader
+      end
+      result = worker.run
+      expected = scenario == :removed ? [0] : [0, RipStation::VideoReader::BLOCK * 2]
+      raise "Unexpected seeks #{offsets}" unless offsets == expected
+      file = Dir[File.join(result[:path], '*.mkv')].fetch(0)
+      unless %i[resume preroll].include?(scenario)
+        raise "Unsafe resume #{scenario} #{log}" unless result[:video_incomplete] && file.end_with?('.incomplete.mkv')
+        next
+      end
+      raise "Retry failed #{log}" if result[:video_errors] || !log.any? { |s| s.include?("Resuming at byte #{cut}") }
+      signatures = [reference, file].map do |path|
+        stamps, status = Open3.capture2(tools[:ffprobe], '-v', 'error', '-show_entries',
+                                      'packet=stream_index,pts,dts,duration', '-of', 'csv', path)
+        raise 'Failed to inspect packets' unless status.success? && !stamps.empty?
+        [stream_hashes(tools[:ffmpeg], path), stamps]
+      end
+      raise 'Retry changed content or timestamps' unless signatures.uniq.one?
+    end
+  end
+
   # Create a real continuity error in a video PES, then simulate early EOF
   # on a separate playlist. Run both through the normal publishing path.
   def check_recovery(tools, root)
@@ -100,7 +159,8 @@ module VideoDiscFixture
     playlist(root, 3, ['00000'], start: start, seconds: 14)
     result = worker.run
     files = Dir.children(result.fetch(:path)).sort
-    unless result[:video_errors] && files == %w[Sample_t00.mkv Sample_t01.incomplete.mkv Sample_t02.mkv] &&
+    unless result[:video_errors] && result[:video_incomplete] && titles.snapshot.map { |t| t[:incomplete] } == [nil, true, nil] &&
+           files == %w[Sample_t00.mkv Sample_t01.incomplete.mkv Sample_t02.mkv] &&
            titles.snapshot.map { |row| row[:state] } == %w[damaged damaged completed] &&
            result[:message].include?('First error in stream 0') && result[:percent].between?(74, 76)
       raise "Unexpected recovery result: #{result} · #{files} · #{titles.snapshot}"

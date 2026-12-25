@@ -2,6 +2,7 @@
 
 require_relative 'disc_titles'
 require_relative 'video_color'
+require_relative 'video_reader'
 require_relative 'dolby_vision'
 
 module RipStation
@@ -73,7 +74,7 @@ module RipStation
       marks
     end
 
-    VideoLayout = Struct.new(:primary, :tracks, :secondary, :layer, :expected)
+    VideoLayout = Struct.new(:primary, :tracks, :secondary, :layer, :expected, :bytes)
 
     def missing_tracks(plan, streams)
       found = streams.filter_map { |s| s['id'].to_s.to_i(16) if %w[audio subtitle].include?(s['codec_type']) }
@@ -81,7 +82,8 @@ module RipStation
     end
 
     def probe_video_layout(dir, plan)
-      streams = video_info(dir, plan.input).fetch('streams')
+      info = video_info(dir, plan.input)
+      streams = info.fetch('streams')
       missing = missing_tracks(plan, streams)
       if missing.any?
         # A short lead-in can consume the whole default probe. Use the same
@@ -89,9 +91,10 @@ module RipStation
         ids = missing.map { |pid| format('0x%04x', pid) }.join(', ')
         @log.call("#{plan.title} · Missing PIDs #{ids} · Scanning up to 30 s or 128 MiB")
         plan.input = %w[-analyzeduration 30000000 -probesize 134217728] + plan.input
-        streams = video_info(dir, plan.input).fetch('streams')
+        info = video_info(dir, plan.input)
+        streams = info.fetch('streams')
       end
-      video_streams(plan, streams)
+      video_streams(plan, streams).tap { |layout| layout.bytes = info.dig('format', 'size').to_i }
     end
 
     def video_streams(plan, streams)
@@ -164,6 +167,14 @@ module RipStation
       raise Problem, 'Video frame rate is unavailable'
     end
 
+    def video_reader(plan, layout)
+      return unless @disc[:kind].start_with?('bluray_') && layout.bytes.to_i.positive?
+      retries = -> { @automation.call.fetch('retries') }
+      return if retries.call.zero?
+      input = plan.input.drop_while { |arg| !%w[-playlist -i].include?(arg) }
+      VideoReader.new(@tools.fetch(:ffmpeg), input, layout.bytes, @log, @job_log, retries, @same_disc)
+    end
+
     def save_2d_title(plan, file, report, limit: nil)
       check!
       report.call('Checking 2D streams', 0, 0)
@@ -180,9 +191,16 @@ module RipStation
           if layout.layer
             merge_dolby_vision(dir, plan, file, report, marks, layout)
           else
-            args = video_command(plan, file, layout, duration, limit, color, rate)
+            source = video_reader(plan, layout) unless limit || @video_profile
+            mux = plan
+            if source
+              mux = plan.dup
+              probe = plan.input.take_while { |arg| !%w[-playlist -f -i].include?(arg) }
+              mux.input = probe + %w[-f mpegts -i pipe:0]
+            end
+            args = video_command(mux, file, layout, duration, limit, color, rate)
             begin
-              write_video(dir, args, duration, report)
+              write_video(dir, args, duration, report, source)
             rescue EncoderError => e
               # Only salvage an input failure. Output errors, cancellation,
               # encoder failures and skipped titles still use normal cleanup.
@@ -317,16 +335,16 @@ module RipStation
       args.concat(['-f', 'matroska', file])
     end
 
-    def write_video(dir, args, duration, report)
+    def write_video(dir, args, duration, report, source = nil)
       phase = @video_profile ? 'Encoding 2D' : 'Copying 2D'
       with_stereo_output(args.last, profile: @video_label) do |describe|
         report.call(phase, 0, 0, timing: { kind: @video_timing, total: duration }, position: 0)
-        execute(args, dir, quiet: true, error_text: describe, video_profile: @video_profile) do |tail|
+        execute(args, dir, quiet: true, error_text: describe, video_profile: @video_profile, source: source) do |tail|
           seconds = tail.scan(/^out_time_us=(-?\d+)/).last&.first.to_i.fdiv(1_000_000).clamp(0, duration)
           bytes = File.size?(args.last).to_i
           speed = tail.scan(/^speed=\s*([\d.]+)x/).last&.first
-          report.call(phase, 0.98 * seconds / duration, bytes, speed && "#{speed}×", position: seconds)
-          [seconds, bytes, tail.bytesize]
+          report.call(source&.phase || phase, 0.98 * seconds / duration, bytes, speed && "#{speed}×", position: seconds)
+          [seconds, bytes, tail.bytesize, source&.position, source&.phase]
         end
       end
     end

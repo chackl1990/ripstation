@@ -127,6 +127,7 @@ export async function settings(activeTab) {
           <p class="form-hint">RipStation removes its empty audio and video work folders at startup and after each attempt, even when this option is on.</p>
           <div class="cols">${field('retries','Additional attempts','type="number" min="0" max="10" required')}${field('timeout','Stall timeout (seconds)','type="number" min="10" max="3600" required')}</div>
           <p class="form-hint">New discs get 10 seconds to become ready, then up to 10 access retries 10 seconds apart. These checks do not count toward job retries. Regular retries wait 5 seconds. Network ISO retries resume at the last confirmed 512 MiB section. Three consecutive disc checks that fail 5 seconds apart stop the job.</p>
+          <p class="form-hint">For a full 2D Blu-ray copy with FFmpeg Lossless, enable additional attempts to resume a short read at a verified byte boundary. A playable short copy is always marked Incomplete and saved as .incomplete.mkv.</p>
           <p class="form-hint">If moving a finished album fails, RipStation retries only the move. If it still fails, the finished tracks are always kept. Find their folder in Details or History.</p>
           <h3>ISO files</h3>
           <div class="cols">

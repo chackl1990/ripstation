@@ -77,7 +77,7 @@ class IsoTest < Minitest::Test
     @device.define_singleton_method(:run) do |_, _, _, &report|
       report.call(stereo_titles: selection)
       done.pop
-      { state: 'completed', stereo_warning: true, video_errors: true, percent: 64.5,
+      { state: 'completed', stereo_warning: true, video_errors: true, video_incomplete: true, percent: 64.5,
         path: 'D:\Rips\Sample', message: '1 saved with errors' }
     end
     change('add', paths: [MOVIE], options: { 'mode' => 'sbs', 'bd3d_memory_gb' => 13 })
@@ -119,6 +119,9 @@ class IsoTest < Minitest::Test
     assert jobs.first[:stereo_warning]
     assert @station.journal.jobs.first[:video_errors]
     assert jobs.first[:video_errors]
+    assert @station.journal.jobs.first[:video_incomplete]
+    assert jobs.first[:video_incomplete]
+    assert IsoQueue.new(@dir, @station.settings, @station.journal).jobs.first[:video_incomplete]
     assert_equal 1, @station.journal.counts['completed']
     assert IsoQueue.new(@dir, @station.settings, @station.journal).jobs.first[:stereo_warning]
   ensure

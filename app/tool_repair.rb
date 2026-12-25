@@ -175,14 +175,31 @@ module RipStation
                     limit: SCRIPT_TRACE_BYTES + 1024)
     end
 
+    def script_message(name, level, line)
+      @journal&.log("#{name} · #{line.strip}", nil, level) unless line.strip.empty?
+    rescue SystemCallError, IOError
+      # Keep draining the child even if the journal becomes unavailable.
+    end
+
     # Isolate each script's globals and exit status from the station process.
     def run_startup_script(path)
-      Open3.popen3(RbConfig.ruby, '--', path, chdir: @home) do |input, output, errors, child|
+      name = File.basename(path)
+      helper = File.join(__dir__, 'script_log.rb')
+      Open3.popen3(RbConfig.ruby, '-r', helper, '--', path, chdir: @home) do |input, output, errors, child|
         input.close
         # Drain both pipes concurrently. Keep normal output out of the error log.
         trace = ''.b
         truncated = false
-        stdout = Thread.new { output.each_line(8192) { |line| $stdout.write(line) } }
+        stdout = Thread.new do
+          output.binmode.each_line(8192) do |bytes|
+            line = bytes.force_encoding('UTF-8').scrub
+            tag = line.match(/\A\x1eRipStation:(info|error|debug) /)
+            level = tag ? tag[1] : 'info'
+            line = line.delete_prefix(tag[0]) if tag
+            $stdout.write(line)
+            script_message(name, level, line)
+          end
+        end
         stderr = Thread.new do
           errors.binmode.each_line(8192) do |line|
             trace << line
@@ -190,7 +207,9 @@ module RipStation
               trace = trace.byteslice(-SCRIPT_TRACE_BYTES, SCRIPT_TRACE_BYTES)
               truncated = true
             end
-            $stderr.write(line.force_encoding('UTF-8').scrub)
+            line = line.force_encoding('UTF-8').scrub
+            $stderr.write(line)
+            script_message(name, 'warning', line)
           end
         end
         begin
