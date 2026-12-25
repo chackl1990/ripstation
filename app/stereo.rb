@@ -54,7 +54,8 @@ module RipStation
           deselected += 1
           next
         end
-        @log.call("#{kind} title #{index + 1} of #{plans.size} · #{plan.title} · #{profile}")
+        @log.call("#{kind} title #{index + 1} of #{plans.size} · #{plan.title} · #{profile} · " \
+                  "#{video_time(plan.seconds)} · Chapters #{plan.chapters.size} · Segments #{plan.segments}")
         file = File.join(@partial, format('title_t%02d%s.mkv', index, tag))
         remaining = nil
         progress = 0
@@ -134,8 +135,9 @@ module RipStation
       summary << "#{deselected} deselected" if deselected.positive?
       summary << "#{skipped} skipped while running" if skipped.positive?
       summary << profile
+      summary << "First failure · #{failures.first}" if failures.any?
       summary.concat(issues.take(3))
-      summary << 'See job log for all affected titles' if issues.size > 3
+      summary << 'See job log for all affected titles' if issues.size > 3 || failures.size > 1
       result = { state: 'completed', bytes: bytes, path: target, title_prefix: prefix, title_tag: tag,
                  stereo_warning: failures.any? || issues.any?, message: summary.join(' · ') }
       result[:video_errors] = true if issues.any?

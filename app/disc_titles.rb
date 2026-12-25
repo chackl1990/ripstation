@@ -54,9 +54,8 @@ module RipStation
         return { repetitions: count, seconds: plan.seconds / count, description: "#{count} identical passes" }
       end
 
-      # Some menus play the first pass under a different clip ID. A short
-      # lead-in can precede that first pass. Require the exact same cut on
-      # every pass and never discard a longer feature with a repeating tail.
+      # Some menus have an opening animation before the repeating clip.
+      # Only accept a short prefix. A feature with looping credits must stay.
       return if @dvd || plan.segments < 4 || plan.chapters.size > 1
       repeated = plan.items.last
       count = plan.items.reverse_each.take_while { |item| item == repeated }.size
@@ -64,8 +63,15 @@ module RipStation
 
       intro = plan.items.take(plan.segments - count)
       first = intro.last
-      return if first.first == repeated.first || first.last(2) != repeated.last(2)
-      if intro.size == 2
+      return if first.first == repeated.first || first[2] != repeated[2]
+      if first[3] != repeated[3]
+        # A longer first cut (e.g. 75.04 s then 70 x 60.04 s) needs
+        # stronger evidence than three repeats or similar timestamps.
+        period = repeated[3] - repeated[2]
+        opening = first[3] - first[2]
+        return unless intro.one? && count >= 10 && plan.chapters.all?(&:zero?)
+        return if [period, opening].max > 120 * CLOCK || count * period < 9 * opening
+      elsif intro.size == 2
         lead = intro.first
         return if [first.first, repeated.first].include?(lead.first) || lead[3] - lead[2] >= repeated[3] - repeated[2]
       end

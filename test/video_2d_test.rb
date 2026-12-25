@@ -126,6 +126,46 @@ class Video2DTest < Minitest::Test
     assert_includes messages.first, '00100.m2ts once, then 00101.m2ts 46 times'
   end
 
+  def test_longer_opening_animation_followed_by_seventy_short_repeats
+    pass = ['00003'] * 70
+    menu = ['00002'] + pass
+    opts = { start: 27_000_000, seconds: 60.04, overrides: { '00002' => { seconds: 75.04 } } }
+    VideoDiscFixture.playlist(@root, 0, ['00000'], start: 27_000_000, seconds: 7681.44,
+                              chapters: Array.new(24) { |i| i * 300 })
+    VideoDiscFixture.playlist(@root, 1, ['00005'], start: 27_000_000, seconds: 4.96)
+    VideoDiscFixture.playlist(@root, 2, menu, **opts)
+    VideoDiscFixture.playlist(@root, 3, pass, **opts)
+    VideoDiscFixture.playlist(@root, 4, menu, **opts, chapters: [0, 60])
+    VideoDiscFixture.playlist(@root, 5, menu + ['00004'], **opts)
+    VideoDiscFixture.playlist(@root, 6, menu, **opts, overrides: { '00002' => { seconds: 1800 } })
+    VideoDiscFixture.playlist(@root, 7, menu.take(10), **opts)
+    VideoDiscFixture.playlist(@root, 8, menu, **opts, overrides: { '00002' => { start: 26_999_999, seconds: 75.04 } })
+    excluded = []
+    plans = DiscTitles.new(@disc.merge(kind: 'bluray_uhd'), -> { false }).plans(10, excluded) { |_| }
+    assert_equal %w[00000.mpls 00004.mpls 00005.mpls 00006.mpls 00007.mpls 00008.mpls], plans.map(&:title)
+    assert_in_delta 7681.44, plans.first.seconds, 0.001
+    assert_equal 24, plans.first.chapters.size
+    assert_equal %w[00002.mpls 00003.mpls], excluded.map { |t| t[:name] }
+    assert_equal [71, 70, 60.04], excluded.first.values_at(:segments, :repetitions, :seconds)
+    assert_includes excluded.first[:description], '00002.m2ts once, then 00003.m2ts 70 times'
+  end
+
+  def test_unreadable_feature_and_loop_do_not_publish_a_menu
+    VideoDiscFixture.playlist(@root, 0, ['00000'], start: 0, seconds: 7200)
+    VideoDiscFixture.playlist(@root, 2, ['00002'] + ['00003'] * 70, start: 27_000_000, seconds: 60.04,
+                              overrides: { '00002' => { seconds: 75.04 } })
+    worker = Task.new(@tools, @disc, @cfg, -> { false }, ->(_) {}) { |_| }
+    attempted = []
+    worker.define_singleton_method(:save_2d_title) do |plan, _file, _report|
+      attempted << plan.title
+      raise Problem, 'Cannot open source'
+    end
+    error = assert_raises(EncoderError) { worker.run }
+    assert_includes error.message, '00000.mpls · Cannot open source'
+    assert_equal ['00000.mpls'], attempted
+    assert_empty Dir.glob(File.join(@root, '**', '*.mkv'))
+  end
+
   def test_short_lead_in_before_menu_and_eleven_minute_feature
     VideoDiscFixture.playlist(@root, 2, %w[00003 00001], start: 188_865_000, seconds: 4.004,
                               overrides: { '00001' => { start: 188_793_000, seconds: 657.0730667 } })
@@ -350,6 +390,7 @@ class Video2DTest < Minitest::Test
     assert_equal %w[Feature_t00.mkv Feature_t03.mkv], Dir.children(result[:path]).sort
     assert_includes result[:message], '1 deselected'
     assert_includes result[:message], '1 failed'
+    assert_includes result[:message], 'First failure · 00001.mpls · Broken title'
   end
 
   def test_skip_stops_live_ffmpeg_and_preserves_title_numbers
