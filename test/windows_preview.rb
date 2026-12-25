@@ -10,6 +10,9 @@ require_relative 'startup_scripts_fixture'
 
 include RipStation
 
+context = WindowsProcesses.power_context
+raise "Missing power diagnostics · #{context}" unless context.match?(/Windows session \d+ · SeShutdownPrivilege (present|missing)/)
+
 VideoDiscFixture.check_playlist_review
 
 # The live service can be unavailable. The filtering, year and naming

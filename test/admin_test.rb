@@ -38,6 +38,33 @@ class AdminTest < Minitest::Test
     FileUtils.remove_entry(@dir)
   end
 
+  def test_failed_power_action_reports_windows_error_and_allows_retry
+    start_web
+    client = AdminClient.setup(@web)
+    calls = []
+    @web.define_singleton_method(:run_power) do |flag|
+      calls << flag
+      case calls.length
+      when 1 then ["Zugriff verweigert (5)\r\n", 5]
+      when 2 then raise Errno::ENOENT, 'shutdown.exe'
+      else ['', 0]
+      end
+    end
+    @station.define_singleton_method(:demo) { false }
+    @station.settings.save('power' => true)
+    send_action = ->(action) { client.post('/api/action', JSON.generate(action: action), HEADERS) }
+    response = send_action.call('shutdown')
+    assert_equal '422', response.code
+    message = JSON.parse(response.body).fetch('error')
+    assert_includes message, 'shutdown.exe exit 5'
+    assert_includes message, 'Zugriff verweigert'
+    assert_includes message, 'Shut down the system'
+    assert_equal message, @station.journal.recent.first[:message]
+    assert_includes send_action.call('shutdown').body, 'could not start shutdown.exe'
+    assert_equal '200', send_action.call('reboot').code
+    assert_equal %w[/s /s /r], calls
+  end
+
   def test_saved_video_report_survives_restart_without_a_disc
     start_web
     @station.journal.finish(drive: 'Z', time: Time.now.iso8601, state: 'completed', label: 'Film',

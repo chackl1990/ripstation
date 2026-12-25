@@ -12,6 +12,7 @@ module RipStation
   class Windows
     extend FFI::Library
     ffi_lib 'kernel32'
+    attach_function :oem_code_page, :GetOEMCP, [], :uint
     attach_function :drive_type, :GetDriveTypeW, [:pointer], :uint
     attach_function :dos_device, :QueryDosDeviceW, %i[pointer pointer uint], :uint, blocking: true
     attach_function :file_attributes, :GetFileAttributesW, [:pointer], :uint, blocking: true

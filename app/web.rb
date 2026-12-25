@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'uri'
+require 'open3'
 require_relative 'station_server'
 require 'ipaddr'
 require 'socket'
@@ -469,7 +470,12 @@ module RipStation
         action = data.fetch('action')
         case action
         when 'shutdown', 'reboot'
-          @station.exclusive { power(action) }
+          begin
+            @station.exclusive { power(action) }
+          rescue Problem => e
+            @station.journal.log(e.message, nil, 'error')
+            raise
+          end
         when 'restart'
           raise Problem, 'Use the Windows launcher' if @station.demo || ENV['RIPSTATION_LAUNCHED'] != '1'
           @station.exclusive do
@@ -490,8 +496,35 @@ module RipStation
 
     def power(action)
       raise Problem, 'Power controls disabled' if @station.demo || !@station.settings.current['power']
+      label = action == 'shutdown' ? 'Shutdown' : 'Restart'
+      output, code = run_power(action == 'shutdown' ? '/s' : '/r')
+      return if code == 0
+
+      hint = case code
+             when 5, 1314 then 'Check the “Shut down the system” right for the Windows account running RipStation.'
+             when 1115, 1190 then 'Windows already has a shutdown in progress or scheduled.'
+             end
+      detail = output.strip.gsub(/\s+/, ' ')[0, 500]
+      context = WindowsProcesses.power_context if defined?(WindowsProcesses)
+      message = ["#{label} failed · shutdown.exe exit #{code}", detail, hint, context].compact.reject(&:empty?)
+      raise Problem, message.join(' · ')
+    rescue SystemCallError => e
+      raise Problem, "#{label} could not start shutdown.exe · #{e.message}"
+    end
+
+    def run_power(flag)
       exe = File.join(ENV.fetch('SystemRoot'), 'System32', 'shutdown.exe')
-      raise Problem, 'Windows rejected the request' unless system(exe, action == 'shutdown' ? '/s' : '/r', '/t', '0')
+      output, status = Open3.capture2e(exe, flag, '/t', '0', binmode: true)
+      output.force_encoding('UTF-8')
+      unless output.valid_encoding?
+        encoding = begin
+          Encoding.find("CP#{Windows.oem_code_page}")
+        rescue ArgumentError
+          Encoding::BINARY
+        end
+        output.force_encoding(encoding).encode!('UTF-8', invalid: :replace, undef: :replace)
+      end
+      [output, status.exitstatus || "signal #{status.termsig}"]
     end
   end
 end

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'ffi'
+require 'open3'
 require_relative 'process_config'
 require_relative 'windows_smb'
 
@@ -28,6 +29,24 @@ module RipStation
     QUERY = 0x1000 # PROCESS_QUERY_LIMITED_INFORMATION
     TERMINATE = 1
     WM_CLOSE = 0x0010
+
+    # Inspect the inherited token, without enabling privileges or logging other rights.
+    def self.power_context
+      session = FFI::MemoryPointer.new(:uint)
+      id = session_id(Process.pid, session).zero? ? 'unknown' : session.read_uint
+      exe = File.join(ENV.fetch('SystemRoot'), 'System32', 'whoami.exe')
+      output, status = Open3.capture2e(exe, '/priv', '/fo', 'csv', '/nh', binmode: true)
+      right = if !status.success? || output.strip.empty?
+                'unknown'
+              elsif output.match?(/\bSeShutdownPrivilege\b/i)
+                'present'
+              else
+                'missing'
+              end
+      "Windows session #{id} · SeShutdownPrivilege #{right}"
+    rescue SystemCallError, KeyError
+      'Windows session details unavailable'
+    end
 
     def snapshot
       session = FFI::MemoryPointer.new(:uint)
