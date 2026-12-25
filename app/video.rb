@@ -23,6 +23,7 @@ module RipStation
       return full_stereo if @disc[:kind] == 'bluray_3d' && !Targets.base_view?(@cfg, @disc)
 
       target = File.join(@dir, Targets.clean(@disc[:label]))
+      return selectable_makemkv(target) if @select_titles && @disc[:kind] != 'vcd'
       create_work_directory('Video')
       @progress.call(path: target, phase: 'Reading titles')
       expected = @disc[:kind] == 'vcd' ? remux_tracks : save_titles
@@ -61,7 +62,7 @@ module RipStation
         message: "#{source} saved #{titles} · MKV verification passed" }
     end
 
-    def save_titles
+    def makemkv_source
       exe = @tools[:makemkv]
       raise Problem, 'MakeMKV missing. Run install\\update.bat on this PC.' unless exe && File.file?(exe)
       # Virtual drives are not always exposed as optical devices to MakeMKV.
@@ -72,16 +73,78 @@ module RipStation
                else
                  "dev:#{@disc[:letter]}:"
                end
-      args = [exe, '--robot', '--noscan', '--messages=-stdout', '--progress=-stdout',
-              "--minlength=#{60 * @cfg.fetch('min_minutes')}", 'mkv', source, 'all', @partial]
+      [[exe, '--robot', '--noscan', '--messages=-stdout', '--progress=-stdout',
+        "--minlength=#{60 * @cfg.fetch('min_minutes')}"], source]
+    end
+
+    MakeTitle = Struct.new(:title, :id, :seconds, :chapters, :segments)
+
+    def makemkv_plans(text)
+      titles = {}
+      text.each_line do |line|
+        match = line.match(/\ATINFO:(\d+),(8|9|16|25),\d+,"([^"]*)"/)
+        next unless match
+        (titles[match[1]] ||= {})[match[2]] = match[3]
+      end
+      names = titles.values.map { |fields| fields['16']&.downcase }.tally
+      titles.filter_map do |id, fields|
+        length = fields['9']
+        next unless length&.match?(/\A\d+:\d\d:\d\d\z/)
+        seconds = length.split(':').reduce(0) { |sum, n| sum * 60 + n.to_i }
+        next if seconds.zero? || seconds < @cfg.fetch('min_minutes') * 60
+        name = fields['16']&.downcase
+        if name&.match?(/\A\d{5}\.mpls\z/)
+          name += " · Title #{id}" if names[name] > 1
+        else
+          name = "MakeMKV title #{id}"
+        end
+        MakeTitle.new(name, id, seconds, Array.new(fields['8'].to_i.clamp(0, 65535)), fields['25'].to_i)
+      end
+    end
+
+    def selectable_makemkv(target)
+      args, source = makemkv_source
+      @progress.call(phase: 'Reading MakeMKV titles', path: target)
+      text = execute([*args, 'info', source], @dir, quiet: true, capture: 16_777_216,
+                     error_text: method(:makemkv_error)) { |tail| tail.bytesize }
+      raise Problem, 'MakeMKV title list too large' if text.bytesize >= 16_777_216
+      plans = makemkv_plans(text)
+      raise Problem, "MakeMKV found no qualifying titles · #{makemkv_error(text)}" if plans.empty?
+      save_video_titles(plans, [], target, 'MakeMKV', 'MakeMKV', timing: :copy_2d) do |plan, file, report|
+        with_title_file(file) do
+          raise Conflict, 'Source missing or changed since MakeMKV scan' if @same_disc && !@same_disc.call
+          Dir.mktmpdir('title-', @partial) do |dir|
+            count = save_titles(plan.id, dir, report)
+            files = Dir.children(dir).grep(/\.mkv\z/i)
+            raise Problem, 'Expected one MakeMKV title' unless count == 1 && files.one?
+            input = File.join(dir, files.first)
+            raise Conflict, 'Unexpected MakeMKV output' if File.symlink?(input) || !File.file?(input)
+            save_base_view(input, 1, 1, 0) if Targets.base_view?(@cfg, @disc)
+            info = probe_test(dir, input, 'matroska')
+            unless info.fetch('streams').any? && info.dig('format', 'duration').to_f.positive?
+              raise Problem, 'MakeMKV output verification failed'
+            end
+            Output.move(input, file)
+          end
+        end
+      end
+    end
+
+    def save_titles(id = 'all', dir = @partial, report = nil)
+      options, source = makemkv_source
+      args = [*options, 'mkv', source, id, dir]
       # Use the numeric fields. The displayed messages may be translated.
       base_view = Targets.base_view?(@cfg, @disc)
       started = false
-      result = execute(args, @partial, quiet: true, error_text: method(:makemkv_error)) do |tail|
-        bytes = video_bytes
+      result = execute(args, dir, quiet: true, error_text: method(:makemkv_error)) do |tail|
+        bytes = video_bytes(dir)
         progress = tail.scan(/^PRGV:(\d+),(\d+),(\d+)/).last
         if progress && progress[2].to_i.positive?
           percent = 100.0 * progress[1].to_i / progress[2].to_i
+          if report
+            report.call('Saving MakeMKV title', percent / 100, bytes)
+            next [bytes, progress]
+          end
           # Scanning the disc can take minutes before the first PRGV.
           unless started
             @progress.call(phase: 'Saving MKV titles', timing: { partial: base_view })
@@ -180,8 +243,8 @@ module RipStation
       tracks.size
     end
 
-    def video_bytes
-      Dir.children(@partial).grep(/\.mkv\z/i).sum { |name| File.size?(File.join(@partial, name)).to_i }
+    def video_bytes(dir = @partial)
+      Dir.children(dir).grep(/\.mkv\z/i).sum { |name| File.size?(File.join(dir, name)).to_i }
     end
   end
 end

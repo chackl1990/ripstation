@@ -82,6 +82,12 @@ module VideoDiscFixture
     log = []
     worker = RipStation::Task.new(tools, disc, cfg, -> { false }, ->(msg) { log << msg }) { |_| }
     video = worker.video_info(root, ['-i', stream]).fetch('streams').first
+    worker.define_singleton_method(:execute) do |argv, *args, **opts, &block|
+      if argv.first == tools[:ffprobe] && !argv.last.end_with?('.mkv')
+        raise "Unexpected FFprobe input #{argv.last}"
+      end
+      super(argv, *args, **opts, &block)
+    end
     start = (Float(video.fetch('start_time')) * RipStation::BlurayIndex::CLOCK).round
     playlist(root, 1, ['00000'], start: start, seconds: 12, chapters: [0, 6], languages: { 0x1100 => 'eng' })
     result = worker.run

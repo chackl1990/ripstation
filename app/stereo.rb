@@ -58,7 +58,8 @@ module RipStation
         end
         @log.call("#{kind} title #{index + 1} of #{plans.size} · #{plan.title} · #{profile} · " \
                   "#{video_time(plan.seconds)} · Chapters #{plan.chapters.size} · Segments #{plan.segments}")
-        file = File.join(@partial, format('title_t%02d%s.mkv', index, tag))
+        number = kind == 'MakeMKV' ? plan.id.to_i : index
+        file = File.join(@partial, format('title_t%02d%s.mkv', number, tag))
         remaining = nil
         progress = 0
         last_seconds = nil
@@ -101,7 +102,7 @@ module RipStation
         rescue StandardError => e
           reason = e.message
           if last_seconds&.positive?
-            reason = "#{reason} · Last FFmpeg progress #{video_time(last_seconds)} of #{video_time(plan.seconds)}"
+            reason = "#{reason} · Last #{profile.include?('MKVToolNix') ? 'mkvmerge' : 'FFmpeg'} progress #{video_time(last_seconds)} of #{video_time(plan.seconds)}"
           end
           if titles.interrupted(reason) == 'skipped'
             @log.call("Skipped #{plan.title} · Stopped on dashboard")

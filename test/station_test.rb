@@ -940,6 +940,33 @@ class StationTest < Minitest::Test
     assert_equal result[:path] + ' (2)', task.run[:path]
   end
 
+  def test_makemkv_saves_only_selected_title_by_robot_id
+    @disc[:kind] = 'bluray_video'
+    @cfg['video_formats'] = { 'bluray_video' => 'mkv' }
+    movie = File.join(@dir, 'sample.mkv')
+    sample_video(movie, 'matroska')
+    @tools[:makemkv] = executable(<<~RUBY)
+      if ARGV[-2, 2] == %w[info dev:X:]
+        puts 'TINFO:7,9,0,"0:51:00"', 'TINFO:7,16,0,"00002.mpls"', 'TINFO:7,8,0,"6"'
+        puts 'TINFO:9,9,0,"0:52:00"', 'TINFO:9,16,0,"00003.mpls"'
+        exit
+      end
+      abort 'wrong title' unless ARGV[-4,3] == %w[mkv dev:X: 7]
+      File.binwrite('title_t07.mkv', File.binread(#{movie.inspect}))
+      puts 'MSG:5036,260,1,"Saved","%1","1"'
+    RUBY
+    titles = nil
+    result = Task.new(@tools, @disc, @cfg, -> { false }, ->(_) {}, select_titles: true) do |event|
+      next unless event[:stereo_titles]
+      titles = event[:stereo_titles]
+      titles.select('00003.mpls', false)
+    end.run
+    assert_equal %w[completed skipped], titles.snapshot.map { |t| t[:state] }
+    assert_equal 6, titles.snapshot.first[:chapters]
+    assert_equal ['Film & Archive_t07.mkv'], Dir.children(result[:path]).grep(/\.mkv$/)
+    assert_includes result[:video_report], 'Video timing report'
+  end
+
   def test_makemkv_all_titles_per_drive_and_minimum_length
     movie = File.join(@dir, 'fixture.mkv')
     sample_video(movie, 'matroska')

@@ -21,6 +21,14 @@ class Video2DTest < Minitest::Test
     FileUtils.remove_entry(@root)
   end
 
+  def test_input_diagnostics_distinguish_access_read_and_write_errors
+    worker = Task.new(@tools, @disc, @cfg, -> { false }, ->(_) {}) { |_| }
+    assert_equal 'Source access (content protection)', worker.video_error_stage('Unable decrypt unit (AACS)!', 'Probe')
+    assert_equal 'Disc read error', worker.video_error_stage('MEDIUM ERROR', 'Probe')
+    assert_equal 'Destination write', worker.video_error_stage('No space left on device', 'Muxing')
+    assert_equal 'Playlist identification', worker.video_error_stage('Invalid data', 'Playlist identification')
+  end
+
   def timing_scan
     VideoVerification.new('streams' => [
       { 'index' => 0, 'codec_type' => 'video', 'avg_frame_rate' => '25/1' },

@@ -15,8 +15,9 @@ module RipStation
     include Audio
 
     def initialize(tools, disc, cfg, cancel, log, same_disc: nil, automation: -> { cfg }, final_name: nil,
-                   audio_drive: nil, choose_audio: nil, album_lookup: nil, album_title: nil, job_log: nil, &progress)
+                   audio_drive: nil, choose_audio: nil, album_lookup: nil, album_title: nil, job_log: nil, select_titles: false, &progress)
       @tools, @disc, @cfg, @cancel, @log, @progress = tools, disc, cfg, cancel, log, progress
+      @select_titles = select_titles
       @job_log = job_log
       @same_disc = same_disc
       @automation = automation
@@ -184,7 +185,7 @@ module RipStation
       return false if @disc[:mounted] || @disc[:folder]
       if argv.first == @tools[:makemkv]
         # Numeric MakeMKV code for "Unknown device" in all translations.
-        text.match?(/^MSG:2024,/) && video_bytes.zero?
+        text.match?(/^MSG:2024,/) && (!@partial || video_bytes(dir).zero?)
       elsif argv.first == @tools[:dd] && @iso_partial && @disc[:source]
         argv.none? { |arg| arg.match?(/\Askip=[1-9]/) } && text.include?(@disc[:source]) &&
           text.match?(/failed to open|cannot open|not ready|nicht bereit|resource busy/i) &&

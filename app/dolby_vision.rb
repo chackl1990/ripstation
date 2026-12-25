@@ -37,14 +37,66 @@ module RipStation
       true
     end
 
-    def direct_playlist(dir, plan, file, report, marks, layout)
+    # The transport stream identification uses codec labels, not Matroska codec IDs.
+    DIRECT_CODECS = {
+      /HEVC|H\.?265/i => 'hevc', /AVC|H\.?264/i => 'h264', /VC-?1/i => 'vc1', /MPEG-?2/i => 'mpeg2video',
+      /TrueHD/i => 'truehd', /E-?AC-?3|AC-?3\+/i => 'eac3', /AC-?3/i => 'ac3', /DTS/i => 'dts',
+      /PGS|HDMV/i => 'hdmv_pgs_subtitle', /AAC/i => 'aac'
+    }.freeze
+
+    def direct_stream(track)
+      props = track.fetch('properties')
+      name = track.fetch('codec')
+      codec = DIRECT_CODECS.find { |pattern, _| pattern.match?(name) }&.last
+      codec = "pcm_s#{props['audio_bits_per_sample']}le" if name.match?(/PCM/i)
+      raise Problem, "Unsupported mkvmerge codec #{name}" unless codec
+      width, height = props['pixel_dimensions'].to_s.split('x').map(&:to_i)
+      { 'id' => format('0x%x', props.fetch('stream_id')), 'codec_name' => codec,
+        'codec_type' => track.fetch('type').delete_suffix('s'), 'channels' => props['audio_channels'],
+        'width' => width, 'height' => height, 'tags' => { 'language' => props['language'] } }
+    end
+
+    def direct_playlist(dir, plan, file, report)
+      stage = 'Source access'
       exe = @tools[:mkvmerge]
       raise Problem, 'MKVToolNix missing. Check Tools & processes.' unless exe && File.size?(exe)
       playlist = File.join(@disc.fetch(:root), 'BDMV', 'PLAYLIST', plan.title)
       playlist = File.absolute_path(playlist).tr('/', File::ALT_SEPARATOR || '/')
+      stage = 'Playlist identification'
       info = identify_dolby_input(dir, playlist)
       raise Problem, "mkvmerge cannot open #{plan.title} directly" unless dolby_playlist?(info, plan)
+      stage = 'Track identification'
+      streams = info.fetch('tracks').map { |track| direct_stream(track) }
+      # mkvmerge reads MPLS cuts itself. No raw clip timestamp comparison is needed.
+      layout = video_streams(plan.dup.tap { |copy| copy.start = nil }, streams)
+      marks = plan.chapters.take_while { |sec| sec < plan.seconds }
+      stage = 'MKV muxing'
       mux_dolby_playlist(dir, plan, file, report, marks, layout, playlist, info, direct: true)
+      stage = 'Output verification'
+      check!
+      report.call('Verifying 2D', 0.99, File.size(file))
+      saved = video_info(dir, ['-i', file])
+      video = saved.fetch('streams').first
+      raise Problem, 'No video in saved MKV' unless video
+      video_rate(video)
+      reached = verify_video(saved, layout, plan.rate, marks, plan.seconds, nil, allow_short: true)
+      check_stereo_start(dir, file, layout.tracks.map { |s| { type: s['codec_type'] } })
+      incomplete = plan.seconds - reached >= 1
+      dv = video.fetch('side_data_list', []).any? { |s| s['side_data_type'] == 'DOVI configuration record' }
+      verify_layers = dv || layout.layer || plan.dv
+      if verify_layers || incomplete
+        frames = video_info(dir, ['-i', file], frames: 0)
+        raise Problem, 'No decodable opening frames' unless frames.fetch('frames', []).any? { |f| f['media_type'] == 'video' }
+        verify_dolby_vision(dir, file, video, frames, plan.seconds, report) if verify_layers
+      end
+      return video_issue(plan, layout, { count: 0 }, reached, true) if incomplete
+      @log.call("Verified #{plan.title} · MKVToolNix Direct")
+    rescue Cancelled, Conflict
+      raise
+    rescue Problem, SystemCallError, KeyError => e
+      reason = e.message
+      stage = video_error_stage(reason, stage)
+      raise Problem, "#{stage} · #{reason}"
     end
 
     def merge_dolby_vision(dir, plan, file, report, marks, layout)

@@ -83,6 +83,16 @@ module RipStation
       plan.languages.keys - found
     end
 
+    def video_error_stage(reason, stage)
+      case reason
+      when /unrecoverable read|medium error|cyclic redundancy|unrecovered read/i then 'Disc read error'
+      when /unable decrypt|bus encryption|AACS.*failed/i then 'Source access (content protection)'
+      when /no space left|disk full|writing.*failed|output file.*open/i then 'Destination write'
+      when /access denied|permission denied|cannot open.*input/i then 'File access'
+      else stage
+      end
+    end
+
     def probe_video_layout(dir, plan)
       info = video_info(dir, plan.input)
       streams = info.fetch('streams')
@@ -97,6 +107,10 @@ module RipStation
         streams = info.fetch('streams')
       end
       video_streams(plan, streams).tap { |layout| layout.bytes = info.dig('format', 'size').to_i }
+    rescue Cancelled, Conflict
+      raise
+    rescue Problem => e
+      raise Problem, "#{video_error_stage(e.message, 'FFprobe input analysis')} · #{e.message}"
     end
 
     def video_streams(plan, streams)
@@ -186,6 +200,9 @@ module RipStation
       check!
       report.call('Checking 2D streams', 0, 0)
       Dir.mktmpdir('ripstation-video-') do |dir|
+        if @cfg.dig('video_formats', @disc[:kind]) == 'mkvmerge'
+          return with_title_file(file) { direct_playlist(dir, plan, file, report) }
+        end
         layout = probe_video_layout(dir, plan)
         video = layout.primary
         # Leave space for the last copied audio packet at a test boundary.
@@ -195,11 +212,7 @@ module RipStation
         color = VideoColor.new(video)
         color.read_frames(video_info(dir, plan.input, frames: video.fetch('index'))) if color.inspect_frames?
         with_title_file(file) do
-          direct = @cfg.dig('video_formats', @disc[:kind]) == 'mkvmerge'
-          if direct
-            direct_playlist(dir, plan, file, report, marks, layout)
-            errors = { count: 0 }
-          elsif layout.layer
+          if layout.layer
             merge_dolby_vision(dir, plan, file, report, marks, layout)
           else
             source = video_reader(plan, layout) unless limit || @video_profile
@@ -401,7 +414,7 @@ module RipStation
       stamp = video&.dig('tags', 'DURATION')
       seconds = stamp&.split(':')&.reduce(0.0) { |t, part| 60 * t + part.to_f }
       unless video && video['codec_name'] == codec && video.values_at(*dims) == original.values_at(*dims) &&
-             (Rational(*video_rate(video)) - Rational(*rate)).abs < 0.01 && seconds &&
+             (!rate || (Rational(*video_rate(video)) - Rational(*rate)).abs < 0.01) && seconds &&
              [seconds, length].all? { |s| s.positive? && s < duration + 1 && (allow_short || s > duration - 1) }
         raise Problem, '2D video duration, dimensions, frame rate or codec verification failed'
       end

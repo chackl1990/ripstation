@@ -6,7 +6,7 @@ module RipStation
   # Read the navigation tables before opening the streams. An episode can
   # span files, and two playlists with the same duration can be different cuts.
   class DiscTitles < BlurayIndex
-    Plan = Struct.new(:title, :items, :seconds, :chapters, :languages, :input, :start) do
+    Plan = Struct.new(:title, :items, :seconds, :chapters, :languages, :input, :start, :rate, :dv) do
       def segments = items.size
     end
 
@@ -111,7 +111,14 @@ module RipStation
       else
         input = ['-playlist', name.to_i.to_s, '-i', "bluray:#{@root}"]
       end
-      Plan.new(name, items, seconds, chapters, languages, input, start)
+      rates = primary.filter_map do |item|
+        next if item.byte(36).zero?
+        attr = 49 + item.byte(48)
+        RATES[item.byte(attr + 2) & 15] if item.byte(attr) >= 2
+      end.uniq
+      # STN table byte 7 counts Dolby Vision enhancement streams.
+      dv = primary.any? { |item| item.byte(43).positive? }
+      Plan.new(name, items, seconds, chapters, languages, input, start, rates.one? ? rates.first : nil, dv)
     end
 
     # An intro or credits clip may omit tracks. Require every declared

@@ -124,7 +124,7 @@ module RipStation
 
     private def with_playlists(id, name)
       unless id.is_a?(String) && id.match?(/\A[0-9a-f]{24}\z/) && name.is_a?(String) &&
-             name.match?(/\A(?:\d{5}\.mpls|DVD title \d{2})\z/i)
+             name.match?(/\A(?:\d{5}\.mpls(?: · Title \d+)?|DVD title \d+|MakeMKV title \d+)\z/i)
         raise Problem, 'Invalid playlist selection'
       end
       @lock.synchronize do
@@ -1091,7 +1091,7 @@ module RipStation
         confirm_disc!(disc)
         true
       end
-      Task.new(@tools, disc, cfg, cancel, log, job_log: job_log, same_disc: check_disc, album_lookup: lookup,
+      Task.new(@tools, disc, cfg, cancel, log, job_log: job_log, select_titles: true, same_disc: check_disc, album_lookup: lookup,
                automation: method(:automation), final_name: final_name, album_title: album_title, audio_drive: @device,
                choose_audio: ->(comparison) { await_audio_choice(disc[:letter], comparison, cancel) }, &update).run
     ensure

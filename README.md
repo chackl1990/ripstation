@@ -720,13 +720,15 @@ Each track receives available title, artist, album artist, album, track and disc
 
 Under **Settings → Destinations**, choose ISO, MakeMKV, FFmpeg (Lossless) or FFmpeg (Compressed) separately for DVD-Video, Blu-ray and UHD. For MKV output, RipStation saves qualifying titles in one folder per disc. The minimum title length defaults to 10 minutes. Lower the threshold for short episodes. Longer extras may also qualify. History and Logs show the verified number of saved titles or the exit code and readable error message.
 
-RipStation replaces MakeMKV's placeholder prefix with the final movie name. For example, `title_t00.mkv` and `title_t03.mkv` become `Sample Film (2024)_t00.mkv` and `Sample Film (2024)_t03.mkv`. The numbers stay intact even when there are gaps. Named tracks and existing output folders stay untouched.
+**MakeMKV playlist selection.** Once MakeMKV finishes scanning, open **Dashboard → Playlists** on the drive. The first qualifying title starts automatically. Clear pending titles or use **Skip** to stop the current title. Each selected title runs in a separate MakeMKV invocation, so rescanning can take extra time. RipStation shows the MPLS filename where available and uses MakeMKV's own title ID to distinguish repeated names and titles without a playlist. Already verified titles survive a later failure.
+
+RipStation replaces MakeMKV's placeholder prefix with the final movie name. For example, `title_t00.mkv` and `title_t03.mkv` become `Sample Film (2024)_t00.mkv` and `Sample Film (2024)_t03.mkv`. The numbers stay intact even when there are gaps. The suffix uses the MakeMKV title ID. Existing destination folders stay untouched.
 
 **Why two files can look like the same movie.** A 3D Blu-ray contains left- and right-eye views. Some discs also expose separate versions or playlists for individual views. Other playlists use different languages in the opening titles or end credits. Two files of similar length can therefore differ. The numbers alone cannot identify the eyes or language. MakeMKV keeps qualifying titles. Compare both versions before deleting one.
 
 **Video CD and SVCD** use FFmpeg to copy the audio and video from each AVSEQ file in `MPEGAV` or `MPEG2` to its own MKV without re-encoding. The MakeMKV duration threshold does not apply.
 
-For MakeMKV and video CD jobs, RipStation checks the exit code, title count and MakeMKV completion report where applicable. FFprobe checks each container, video stream and duration. RipStation publishes the folder after all checks pass. These checks do not establish that every frame plays correctly.
+For MakeMKV and video CD jobs, RipStation checks the exit code, title count and MakeMKV completion report where applicable. FFprobe checks each container, video stream and duration. RipStation publishes verified titles and reports failures separately. These checks do not establish that every frame plays correctly.
 
 </details>
 
@@ -737,7 +739,7 @@ For MakeMKV and video CD jobs, RipStation checks the exit code, title count and 
 
 Choose **MKVToolNix Direct** under **Settings → Destinations** or override the format in **Jobs**. This option uses a copy slot and works with readable Blu-ray and UHD sources, including mounted images and BDMV folders. On 3D Blu-rays it saves the 2D base view. DVDs use the other output modes.
 
-RipStation applies the minimum title length and playlist selection, probes the source with FFprobe and checks the clip sequence and tracks with mkvmerge. It passes the selected MPLS directly to mkvmerge without re-encoding. A rejected playlist or muxing warning stops that title. Direct mode never switches readers or stages a second copy. For repeated reads of damaged areas or temporary Dolby Vision playlist preparation, choose **FFmpeg (Lossless)** instead.
+RipStation applies the minimum title length and playlist selection, then checks the clip sequence and tracks with `mkvmerge -J`. FFprobe reads only the resulting MKV. Verification compares available playlist and track metadata, duration, chapters and timing. Source HDR metadata unavailable through mkvmerge cannot be compared. It passes the selected MPLS directly to mkvmerge without re-encoding. A rejected playlist or muxing warning stops that title. Direct mode never switches readers or stages a second copy. For repeated reads of damaged areas or temporary Dolby Vision playlist preparation, choose **FFmpeg (Lossless)** instead.
 
 </details>
 
