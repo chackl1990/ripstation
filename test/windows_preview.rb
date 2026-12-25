@@ -206,6 +206,9 @@ raise 'Invalid streaming speed request' unless streams == [
   [1, 706, 1000, 65535, 1000, 0, 0x7fff_ffff, 0, 0, 0, 0, 0],
   [1, 65535, 1000, 65535, 1000, 0, 0x7fff_ffff, 0, 1, 0, 0, 0]
 ]
+probe.bluray_speed("X", true)
+probe.bluray_speed("X", false)
+raise "Invalid Blu-ray speed" unless streams.last(2).map { |cmd| cmd.values_at(1, 2, 8) } == [[4500, 1000, 0], [65535, 1000, 1]]
 probe.refresh_audio_cache('X', 150, 40_000) {}
 raise 'Missing cache read' if reads.empty?
 valid = reads.all? do |offset, count, mode|
@@ -371,6 +374,7 @@ Dir.mktmpdir('3D preview ', stage) do |dir|
   FileUtils.copy_file(tools[:mvc], File.join(dir, 'libavsmvc.dll'))
   File.binwrite(File.join(dir, 'base.264'), File.binread(File.join(stage, 'mvc_base.264')) * 8)
   File.binwrite(File.join(dir, 'dep.mvc'), File.binread(File.join(stage, 'mvc_dependent.mvc')) * 8)
+  Dir.mktmpdir("regions-") { |root| VideoDiscFixture.check_packet_retry(tools[:ffmpeg], root) }
   Dir.mktmpdir('resume-') { |root| VideoDiscFixture.check_resume(tools, root) }
   Dir.mktmpdir('packet-recovery-') { |root| VideoDiscFixture.check_recovery(tools, root) }
   SparsePGS.build(tools[:ffmpeg], File.join(dir, 'audio.m2ts'), seconds: 3, size: '640x480')

@@ -2,6 +2,7 @@
 
 require 'minitest/autorun'
 require 'tmpdir'
+require 'stringio'
 require_relative '../app/rip'
 require_relative 'video_disc_fixture'
 
@@ -35,6 +36,28 @@ class Video2DTest < Minitest::Test
     VideoDiscFixture.check_resume(@tools, @root)
   end
 
+  def test_declared_pes_length_triggers_recovery_even_with_continuous_counters
+    data = ''.b
+    16.times do |i|
+      data << [i, 0x47, 0x51, 0x00, 0x10 | i].pack('NC4')
+      data << "\x00\x00\x01\xbd".b << [178].pack('n') << ("\0" * 178)
+    end
+    bad = data.dup
+    bad.setbyte(5 * 192 + 13, 179)
+    window = PacketWindow.new(VideoReader::BLOCK, [0x1100]) do |_, _, _, _, &check|
+      [check.call(data), 1]
+    end
+    output = StringIO.new(''.b)
+    window.push(output, bad)
+    window.finish(output)
+    assert_equal data, output.string
+    assert_equal [[6 * 192, 0x1100, 'PES length', nil, 1, true]], window.events
+  end
+
+  def test_targeted_transport_retry_and_speed_restoration
+    assert VideoDiscFixture.check_packet_retry(@tools[:ffmpeg], @root)
+  end
+
   def test_discard_corrupt_packets_and_keep_decodable_short_titles
     result = VideoDiscFixture.check_recovery(@tools, @root)
     assert_equal 'completed', result[:state]
@@ -61,6 +84,11 @@ class Video2DTest < Minitest::Test
     task = uhd_task
     plan = DiscTitles::Plan.new('00003.mpls', [['00000']], 3360.41667)
     layout = FFmpegVideo::VideoLayout.new({ 'index' => 0, 'start_time' => '4197', 'time_base' => '1/90000' }, [], [])
+    task.packet_report(plan, layout, nil, errors)
+    lines = task.instance_variable_get(:@packet_report)
+    assert_equal 2, lines.size
+    assert_includes lines.first, '00:01:02.125 · stream 0'
+    assert_includes lines.last, '~00:01:10.000 · stream 1'
     issue = task.video_issue(plan, layout, errors, 3360.41667, false)
     assert_includes issue.message, '2 corrupt packets · First error in stream 0 at 00:01:02.125'
     assert_includes issue.message, 'Reached 00:56:00.417 of 00:56:00.417 (100.0%)'

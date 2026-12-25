@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'open3'
+require_relative 'packet_window'
 
 module RipStation
   # Only the source process is replaceable. One demuxer sees a continuous
@@ -8,9 +9,10 @@ module RipStation
   class VideoReader
     BLOCK = 32 * 6144 # aligned Blu-ray units
     MAX_PREROLL = 32 * 1024 * 1024
-    attr_reader :position, :phase, :failed
+    attr_reader :position, :phase, :failed, :window
 
-    def initialize(ffmpeg, input, size, log, diagnostics, retries, same_disc)
+    def initialize(ffmpeg, input, size, log, diagnostics, retries, same_disc, pids: [], speed: nil)
+      @pids, @speed = pids, speed
       @ffmpeg, @input, @size = ffmpeg, input, size
       @log, @diagnostics, @retries, @same_disc = log, diagnostics, retries, same_disc
     end
@@ -22,6 +24,7 @@ module RipStation
       @phase = nil
       @thread = Thread.new do
         transfer(pipe.binmode)
+        @window&.finish(pipe) unless @stopping
       rescue Errno::EPIPE
         # The consumer reached its time limit or stopped. Its status decides.
       rescue StandardError => e
@@ -33,6 +36,7 @@ module RipStation
 
     def stop
       @stopping = true
+      terminate(@retry_child)
       terminate(@child)
       @thread&.join
     end
@@ -130,7 +134,10 @@ module RipStation
     end
 
     def forward(pipe, chunk)
-      pipe.write(chunk)
+      if @position.zero? && !@pids.empty? && (0...8).count { |i| chunk.getbyte(i * 192 + 4) == 0x47 } >= 5
+        @window = PacketWindow.new(BLOCK, @pids, &method(:reread))
+      end
+      @window ? @window.push(pipe, chunk) : pipe.write(chunk)
       @position += chunk.bytesize
       bytes = @partial.empty? ? chunk : @partial + chunk
       if bytes.bytesize >= BLOCK
@@ -139,6 +146,71 @@ module RipStation
       else
         @partial = bytes
       end
+    end
+
+    def reread(start, guard, length, right)
+      tries = 0
+      original_phase = @phase
+      begin
+        10.times do
+          break if @stopping || @retries.call.zero?
+          if @same_disc && !@same_disc.call
+            raise Problem, 'Source missing or changed during packet recovery'
+          end
+          speed(true) if tries.zero?
+          tries += 1
+          @phase = "Rereading damaged region #{tries}/10"
+          @diagnostics.write("#{@phase} · byte #{start} · #{length} bytes")
+          candidate = read_region(start, guard, length, right)
+          return [true, tries] if candidate && yield(candidate)
+        end
+        [false, tries]
+      ensure
+        speed(false) if tries.positive?
+        @phase = original_phase
+      end
+    end
+
+    def speed(limited)
+      return unless @speed
+      @log.call("Blu-ray speed · #{limited ? '1× requested' : 'Restore maximum'} · #{@speed.call(limited)}")
+    rescue StandardError => e
+      @log.call("Blu-ray speed request failed · #{e.message}")
+    end
+
+    def read_region(start, guard, length, right)
+      offset = start - guard.bytesize
+      Open3.popen2(*command(offset), err: File::NULL) do |stdin, raw, child|
+        @retry_child = child
+        begin
+          stdin.close
+          return if @stopping
+          raw.binmode
+          buffer = ''.b
+          needed = guard.bytesize + length + right.bytesize
+          while (chunk = raw.read(BLOCK))
+            buffer << chunk
+            break if buffer.bytesize > MAX_PREROLL + needed + BLOCK
+            next if buffer.bytesize < needed
+            index = guard.empty? ? 0 : buffer.index(guard, [buffer.size - chunk.size - needed, 0].max)
+            while index && index + needed <= buffer.size
+              pos = index + guard.size
+              if index <= MAX_PREROLL && (index % 192).zero? && buffer.byteslice(pos + length, right.size) == right
+                return buffer.byteslice(pos, length)
+              end
+              return if guard.empty? || index > MAX_PREROLL
+              index = buffer.index(guard, index + 1)
+            end
+          end
+          nil
+        ensure
+          terminate(child)
+          @retry_child = nil
+        end
+      end
+    rescue SystemCallError, IOError => e
+      @diagnostics.write("Region retry failed · #{e.message}")
+      nil
     end
 
     def terminate(child)

@@ -265,6 +265,21 @@ module RipStation
     def audio_speed(letter, multiple, method = 'standard', restore: false)
       raise Problem, 'Invalid CD speed' unless multiple.is_a?(Integer) && AUDIO_SPEEDS.include?(multiple)
       rate = multiple.zero? ? 0xffff : (176.4 * multiple).round
+      set_drive_rate(letter, rate, method, restore)
+    end
+
+    def bluray_speed(letter, limited)
+      rate = limited ? 4500 : 0xffff
+      errors = []
+      %w[streaming standard].each do |method|
+        error = set_drive_rate(letter, rate, method, !limited)
+        return "#{method} accepted" unless error
+        errors << "#{method} Windows #{error}"
+      end
+      errors.join(' · ')
+    end
+
+    private def set_drive_rate(letter, rate, method, restore)
       request = case method
                 when 'standard'
                   [0, rate, 0xffff, 0].pack('VvvV')

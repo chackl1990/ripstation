@@ -100,6 +100,51 @@ module VideoDiscFixture
     end
   end
 
+  # A real FFmpeg byte reader sees a continuity error at a block boundary.
+  # Only the second retry sees the correct input. Verify the entire pipe.
+  def check_packet_retry(ffmpeg, root)
+    block = RipStation::VideoReader::BLOCK
+    clean = ''.b
+    (block * 6 / 192).times do |n|
+      clean << [n, 0x47, 0x10, 0x11, 0x10 | (n % 16)].pack('NC4') << ('a' * 184)
+    end
+    bad = clean.dup
+    bad.setbyte(3 * block + 7, 0x19)
+    wrong = clean.dup
+    wrong.setbyte(2 * block - 100, 1)
+    paths = [bad, wrong, clean].map.with_index do |bytes, i|
+      path = File.join(root, "region#{i}.bin")
+      File.binwrite(path, bytes)
+      path
+    end
+    [true, false].each do |success|
+      offsets = []
+      speeds = []
+      reader = RipStation::VideoReader.new(ffmpeg, ['-i', paths.first], clean.size, ->(_) {},
+                                          RipStation::JobLog.new, -> { 1 }, -> { true },
+                                          pids: [0x1011], speed: ->(v) { speeds << v })
+      reader.define_singleton_method(:command) do |offset|
+        offsets << offset
+        args = super(offset)
+        args[args.index('-i') + 1] = paths[1] if offsets.size == 2
+        args[args.index('-i') + 1] = paths[2] if success && offsets.size == 3
+        args
+      end
+      input, output = IO.pipe
+      reader.start(output)
+      received = input.binmode.read
+      input.close
+      reader.stop
+      raise 'Unexpected retry output' unless !reader.failed && received == (success ? clean : bad)
+      tries = success ? 2 : 10
+      raise "Wrong retry range #{offsets}" unless offsets == [0] + [2 * block - 6144] * tries
+      raise "Speed not restored #{speeds}" unless speeds == [true, false]
+      events = reader.window.events
+      raise "Wrong report #{events}" unless events.size == 2 && events.all? { |e| e.last(2) == [tries, success] }
+    end
+    true
+  end
+
   # Probe a full title but end just the first reader mid-packet, with
   # exit code zero. Compare every saved track against an uninterrupted rip.
   def check_resume(tools, root)
@@ -179,7 +224,9 @@ module VideoDiscFixture
     cfg = RipStation::DEFAULTS.merge('paths' => { 'bluray_video_mkv' => root }, 'min_minutes' => 0,
                                      'video_formats' => { 'bluray_video' => 'ffmpeg_copy' })
     titles = nil
-    worker = RipStation::Task.new(tools, disc, cfg, -> { false }, ->(msg) { warn msg if msg.start_with?('Failed') }) do |data|
+    job_log = RipStation::JobLog.new(root, 'Z-' + 'b' * 24)
+    worker = RipStation::Task.new(tools, disc, cfg, -> { false }, ->(msg) { warn msg if msg.start_with?('Failed') },
+                                  job_log: job_log) do |data|
       titles ||= data[:stereo_titles]
     end
     video = worker.video_info(root, ['-i', source]).fetch('streams').first
@@ -188,6 +235,8 @@ module VideoDiscFixture
     playlist(root, 2, ['00000'], start: start, seconds: 28, chapters: [0, 7, 21])
     playlist(root, 3, ['00000'], start: start, seconds: 14)
     result = worker.run
+    report = File.read(File.join(root, "job-#{job_log.id}.txt"), encoding: 'UTF-8').split('Packet recovery report').last
+    raise 'Incomplete packet report' unless report.include?('10/10 rereads') && report.include?('Discarded by FFmpeg')
     files = Dir.children(result.fetch(:path)).sort
     unless result[:video_errors] && result[:video_incomplete] && titles.snapshot.map { |t| t[:incomplete] } == [nil, true, nil] &&
            files == %w[Sample_t00.mkv Sample_t01.incomplete.mkv Sample_t02.mkv] &&

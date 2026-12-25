@@ -174,7 +174,12 @@ module RipStation
       retries = -> { @automation.call.fetch('retries') }
       return if retries.call.zero?
       input = plan.input.drop_while { |arg| !%w[-playlist -i].include?(arg) }
-      VideoReader.new(@tools.fetch(:ffmpeg), input, layout.bytes, @log, @job_log, retries, @same_disc)
+      if !@disc[:mounted] && !@disc[:folder] && @audio_drive.respond_to?(:bluray_speed)
+        speed = ->(limited) { @audio_drive.bluray_speed(@disc.fetch(:letter), limited) }
+      end
+      pids = [layout.primary, *layout.tracks, *layout.secondary].map { |s| s['id'].to_s.to_i(16) }.reject(&:zero?)
+      VideoReader.new(@tools.fetch(:ffmpeg), input, layout.bytes, @log, @job_log, retries, @same_disc,
+                      pids: pids.uniq, speed: speed)
     end
 
     def save_2d_title(plan, file, report, limit: nil)
@@ -209,8 +214,13 @@ module RipStation
               failure = @job_log.input_errors
               raise if limit || !failure[:read_failed] || failure[:output_failed] || !File.size?(file)
               @log.call("#{plan.title} · #{e.message} · Checking the saved portion")
+            ensure
+              packet_report(plan, layout, source, @job_log.input_errors) unless limit
             end
             errors = @job_log.input_errors unless limit
+            if errors && source&.window
+              errors[:unresolved] = source.window.events.count { |event| !event.last }
+            end
             reorder_video(dir, file, plan.title, report) if @job_log&.timestamp_jump
           end
           check!
@@ -227,7 +237,7 @@ module RipStation
           end
           color.verify!(info['streams'].first) { frames || video_info(dir, ['-i', file], frames: 0) }
           verify_dolby_vision(dir, file, info['streams'].first, frames, duration, report) if layout.layer
-          if errors && (incomplete || errors[:count].positive? || errors[:read_failed])
+          if errors && (incomplete || errors[:count].positive? || errors[:read_failed] || errors[:unresolved].to_i.positive?)
             next video_issue(plan, layout, errors, reached, incomplete)
           end
           @log.call("Verified #{plan.title} · #{layout.tracks.size} audio and subtitle tracks · #{marks.size} " \
@@ -243,19 +253,45 @@ module RipStation
 
     # A transport timestamp is relative to the source clock. A multi-clip
     # playlist can reset it, so use the last progress report in that case.
+    def packet_time(plan, layout, packet, reached)
+      stream = [layout.primary, *layout.tracks, *layout.secondary].find { |s| s['index'] == packet[:stream] }
+      scale = Rational(stream&.dig('time_base'), exception: false)
+      start = Float(layout.primary['start_time'], exception: false)
+      if plan.segments == 1 && packet[:dts] && scale&.positive? && start
+        position = packet[:dts] * scale - start
+        return video_time(position) if position.between?(0, plan.seconds)
+      end
+      approximate_time(packet, reached)
+    end
+
+    def packet_report(plan, layout, source, errors)
+      streams = [layout.primary, *layout.tracks, *layout.secondary]
+      @packet_report ||= []
+      source&.window&.events&.each do |byte, pid, why, pts, attempts, repaired|
+        tracks = streams.select { |s| s['id'].to_s.to_i(16) == pid }
+        names = tracks.map { |s| "stream #{s['index']} #{s['codec_name']}" }.join(', ')
+        location = pid ? format('PID 0x%04x %s', pid, names) : 'transport'
+        result = repaired ? 'Replaced after recheck' : 'Unresolved · forwarded to FFmpeg'
+        start = Float(layout.primary['start_time'], exception: false)
+        seconds = pts && start && plan.segments == 1 ? pts.fdiv(90_000) - start : nil
+        time = seconds&.between?(0, plan.seconds) ? "~#{video_time(seconds)} · " : ''
+        @packet_report << "#{plan.title} · #{time}byte #{byte} · #{location} · #{why} · #{result} · #{attempts}/10 rereads"
+      end
+      errors[:packets]&.each do |packet|
+        stream = streams.find { |s| s['index'] == packet[:stream] }
+        time = packet_time(plan, layout, packet, plan.seconds)
+        @packet_report << "#{plan.title} · #{time} · stream #{packet[:stream]} #{stream&.dig('codec_name')} · Discarded by FFmpeg"
+      end
+    end
+
     def video_issue(plan, layout, errors, reached, incomplete)
       details = [plan.title]
       if errors[:count].positive?
-        stream = [layout.primary, *layout.tracks, *layout.secondary].find { |s| s['index'] == errors[:stream] }
-        scale = Rational(stream&.dig('time_base'), exception: false)
-        start = Float(layout.primary['start_time'], exception: false)
-        if plan.segments == 1 && errors[:dts] && scale&.positive? && start
-          position = errors[:dts] * scale - start
-          position = nil unless position.between?(0, plan.seconds)
-        end
         details << "#{errors[:count]} corrupt packet#{'s' if errors[:count] != 1}"
-        timestamp = position ? video_time(position) : approximate_time(errors, reached)
+        timestamp = packet_time(plan, layout, errors, reached)
         details << "First error in stream #{errors[:stream]} at #{timestamp}"
+      elsif errors[:unresolved].to_i.positive?
+        details << "#{errors[:unresolved]} unresolved transport checks"
       elsif errors[:read_failed]
         details << "Input error at #{approximate_time(errors, reached)}"
       else

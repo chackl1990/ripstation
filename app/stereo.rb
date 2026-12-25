@@ -48,6 +48,7 @@ module RipStation
       missing_seconds = 0.0
       incomplete_count = 0
       bytes = verified = skipped = deselected = 0
+      @packet_report = []
       plans.each_with_index do |plan, index|
         check!
         unless titles.claim(plan.title)
@@ -116,6 +117,10 @@ module RipStation
         elapsed += plan.seconds
       end
       check!
+      unless @packet_report.empty?
+        @job_log.write('Packet recovery report · Transport checks and FFmpeg discards may refer to the same fault')
+        @packet_report.each { |line| @job_log.write(line) }
+      end
       if verified.zero? && issues.empty?
         return { state: 'skipped', path: nil, bytes: 0, message: "All #{kind} titles skipped" } if failures.empty?
         reason = failures.one? ? "#{kind} title failed" : "All #{failures.size} attempted #{kind} titles failed"
@@ -136,6 +141,7 @@ module RipStation
       summary << "#{deselected} deselected" if deselected.positive?
       summary << "#{skipped} skipped while running" if skipped.positive?
       summary << profile
+      summary << "See Job log · Packet recovery report" unless @packet_report.empty?
       summary << "First failure · #{failures.first}" if failures.any?
       summary.concat(issues.take(3))
       summary << 'See job log for all affected titles' if issues.size > 3 || failures.size > 1

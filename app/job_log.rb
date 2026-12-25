@@ -120,11 +120,11 @@ module RipStation
         else
           write(line, 'FFmpeg')
           @timestamp_jump = true if line.include?('Starting new cluster due to backward timestamp jump')
-          # Keep only the first location and the count, even for long bursts
-          # of corrupt packets. The muxer may still exit successfully.
           if (packet = line.match(/Packet corrupt \(stream = (\d+), dts = ([^)]+)\)/i))
+            entry = { stream: packet[1].to_i, dts: Integer(packet[2], exception: false), position: @position }
+            (@input_errors[:packets] ||= []) << entry
             if @input_errors[:count].zero?
-              @input_errors.merge!(stream: packet[1].to_i, dts: Integer(packet[2], exception: false), position: @position)
+              @input_errors.merge!(entry)
             end
             @input_errors[:count] += 1
           elsif line.match?(/corrupt input packet in stream|\[in#.*?\].*(?:error during demuxing|error demuxing input|input\/output error)/i)
