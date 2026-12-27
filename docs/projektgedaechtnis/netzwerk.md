@@ -1,13 +1,21 @@
+---
+aliases:
+  - Netzwerk und Anmeldung
+  - Herunterfahren
+  - Admin-Passwort
+tags:
+  - ripstation/betrieb/netzwerk
+---
 # Netzwerk und Anmeldung
 
-[RipStation · Projektgedächtnis](../projektgedaechtnis.md)
+[Startseite](../README.md) · [Projektgedächtnis](../projektgedaechtnis.md)
 
-Es gibt ein gemeinsames Admin-Konto mit Zugriff auf Oberfläche und API. Ein Admin kann im Rahmen der Windows-Rechte Dateien durchsuchen, Ziele ändern, Prozesse steuern und bei Freigabe den Rechner ausschalten. Deshalb nur auf vertrauenswürdige Geräte und Benutzer beschränken. Die [Netzwerkdokumentation](../network-login.md) enthält Regelbeispiele und die Wiederherstellung im Detail.
+Es gibt ein gemeinsames Admin-Konto mit Zugriff auf Oberfläche und [API](api.md). Ein Admin kann im Rahmen der Windows-Rechte Dateien durchsuchen, Ziele ändern, Prozesse steuern und bei Freigabe den Rechner ausschalten. Deshalb nur auf vertrauenswürdige Geräte und Benutzer beschränken. Die [Netzwerkdokumentation](../network-login.md) enthält Regelbeispiele und die Wiederherstellung im Detail.
 
-- Die Ersteinrichtung erfordert direkten lokalen Zugriff und mindestens zwölf Zeichen. [Admin](../../app/admin.rb) speichert ein zufälliges Salt und einen PBKDF2-HMAC-SHA256-Hash mit 600.000 Iterationen. Normale Sitzungen gelten höchstens zwölf Stunden und überleben den Serverneustart nicht. **Stay signed in** erlaubt bis zu 90 Tage Inaktivität. Abmelden widerruft die aktuelle Sitzung. Rips laufen weiter.
+- Die Ersteinrichtung erfordert direkten lokalen Zugriff und mindestens zwölf Zeichen. [Admin](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/app/admin.rb) speichert ein zufälliges Salt und einen PBKDF2-HMAC-SHA256-Hash mit 600.000 Iterationen. Normale Sitzungen gelten höchstens zwölf Stunden und überleben den Serverneustart nicht. **Stay signed in** erlaubt bis zu 90 Tage Inaktivität. Abmelden widerruft die aktuelle Sitzung. Rips laufen weiter.
 - Standard ist Loopback. Die LAN-Option bindet den Listener an IPv4. Hosts und Port am Stations-PC setzen und den Server danach neu starten. Zusätzliche Hostnamen für den tatsächlich verwendeten Proxy aufnehmen. Firewall auf die benötigten Netze begrenzen.
 - Der Proxy sollte extern HTTPS terminieren, den Host kontrolliert weiterreichen, `X-Forwarded-Proto` korrekt setzen und fremde Client-IP-Header am öffentlichen Eingang überschreiben. Nur die tatsächlichen Proxy-Adressen lokal als vertrauenswürdig eintragen. RipStation verfolgt `X-Forwarded-For` von rechts bis zum ersten unvertrauten Hop. Ohne diesen Header ist bei einem vertrauten Proxy `X-Real-IP` möglich. **Your client IP** und **Login log** vor dem Sperren prüfen.
-- [SecretTransport](../../app/secret_transport.rb) und [secure.js](../../wwwroot/secure.js) verschlüsseln Einrichtung, Login, SMB-Anmeldung und TMDB-Token sowohl über HTTP als auch über HTTPS mit kurzlebigen, zweckgebundenen Schlüsseln. Das schützt weder die gesamte HTTP-Sitzung noch die Herkunft des ausgelieferten JavaScripts. Für Fernzugriff HTTPS verwenden.
+- [SecretTransport](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/app/secret_transport.rb) und [secure.js](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/wwwroot/secure.js) verschlüsseln Einrichtung, Login, SMB-Anmeldung und TMDB-Token sowohl über HTTP als auch über HTTPS mit kurzlebigen, zweckgebundenen Schlüsseln. Das schützt weder die gesamte HTTP-Sitzung noch die Herkunft des ausgelieferten JavaScripts. Für Fernzugriff HTTPS verwenden.
 - **Soft lock** folgt nach fünf aufeinanderfolgenden Fehlversuchen pro Client-IP oder manuell. Ein erfolgreicher Login vor der Grenze setzt den Zähler zurück. Falsche Anmeldungen und gesperrte Anmeldungen erhalten nach fünf Sekunden die gleiche Ablehnung, auch bei richtigem Passwort unter Softlock.
 - **Hard lock** wird nur manuell gesetzt. Direkte Verbindungen können vor HTTP abgewiesen werden. Hinter einem Proxy ist die Client-Adresse erst mit den Headern bekannt. Dort wird der betroffene Zugriff verworfen. Beide Sperren bleiben bis zur Freigabe über Neustarts erhalten.
 - Priorität ist Whitelist vor Hardlock vor Softlock. Whitelisting ersetzt kein Passwort und entfernt gespeicherte Sperren nicht. Jeder angemeldete Admin kann die Whitelist auch aus der Ferne bearbeiten. Einzel-IP (etwa `10.0.0.1`), CIDR (`10.0.0.1/24` für das gesamte Netz), Bereich (`10.0.0.1-10.0.0.12`) und DNS-Name sind möglich. DNS verwendet die kürzeste TTL mit mindestens 60 Sekunden. Aus dem Login-Log lassen sich Regeln direkt übernehmen.

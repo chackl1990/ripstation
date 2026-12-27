@@ -1,6 +1,15 @@
+---
+aliases:
+  - Network access and sign-in
+  - Login log
+  - Reverse Proxy
+  - IP-Sperren
+tags:
+  - ripstation/betrieb/netzwerk
+---
 # Network access and sign-in
 
-[Back to RipStation](../README.md) · [Login log](#login-log) · [Access rules](#access-rules) · [Reverse proxy](#reverse-proxy) · [Recovery](#recovery)
+[RipStation on GitHub](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/README.md) · [Documentation](README.md) · [Netzwerk und Anmeldung · DE](projektgedaechtnis/netzwerk.md) · [Recovery](#recovery)
 
 RipStation uses one admin password for the dashboard and station API. A signed-in admin can control drives, browse files accessible to the station account and run configured programs. Restrict access to trusted devices and use HTTPS for remote access.
 
@@ -16,7 +25,7 @@ RipStation uses one admin password for the dashboard and station API. A signed-i
 
 1. Open [http://127.0.0.1:8080/](http://127.0.0.1:8080/) directly on the station PC. Use the configured port if you changed it. First setup requires `127.0.0.1` or `localhost` without a proxy.
 2. Enter and confirm a password of at least 12 characters. Choose **Set password and sign in**. RipStation saves a random salt and a PBKDF2-HMAC-SHA256 hash with 600,000 iterations in `config/admin.json`.
-3. On other devices, use **Sign in** after enabling [network access](#lan-access). Anyone who knows the password has the same admin privileges.
+3. On other devices, use **Sign in** after enabling **LAN access**. Anyone who knows the password has the same admin privileges.
 
 A normal session lasts up to **12 hours** and ends when RipStation restarts. On a trusted device, select **Stay signed in** during setup or sign-in. That browser profile can then reconnect after browser and station restarts for up to **90 days of inactivity**. During use, RipStation renews the expiry at most once an hour.
 
@@ -84,7 +93,7 @@ For example, if the station sees a trusted proxy at `10.0.0.2` and receives `X-F
 
 ### Password transport
 
-The browser encrypts admin setup, login, [SMB credentials](../README.md#destinations-and-smb-credentials) and TMDB token requests on **both HTTP and HTTPS**. A single-use challenge expires after 90 seconds and is bound to the operation, client address and session cookie. The browser and server use X25519, HKDF-SHA256 and AES-256-GCM. RipStation rejects plaintext and reused requests.
+The browser encrypts admin setup, login, [SMB credentials](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/README.md#destinations-and-smb-credentials) and TMDB token requests on **both HTTP and HTTPS**. A single-use challenge expires after 90 seconds and is bound to the operation, client address and session cookie. The browser and server use X25519, HKDF-SHA256 and AES-256-GCM. RipStation rejects plaintext and reused requests.
 
 This protects the submitted fields against passive inspection on the local HTTP hop. HTTP still exposes cookies and allows an active attacker to replace the page or its scripts. Use HTTPS for the browser connection and protect the proxy-to-station link. Windows manages saved SMB credentials separately. A configured TMDB token is stored in plain text in `config/tmdb.token`. Restrict file access to the station account.
 

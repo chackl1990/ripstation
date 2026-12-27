@@ -1,4 +1,14 @@
+---
+aliases:
+  - Dolby Vision
+  - Dolby Vision on UHD Blu-ray
+  - UHD-Blu-ray
+tags:
+  - ripstation/medien/video
+---
 # Dolby Vision on UHD Blu-ray
+
+[Documentation](README.md) · [Video · DE](projektgedaechtnis/video.md) · [Fehlersuche · DE](projektgedaechtnis/fehlersuche.md)
 
 Use **MKV · FFmpeg (Lossless)** to keep both HEVC layers and the dynamic metadata of a Dolby Vision Profile 7 title. RipStation tries the original playlist first. **If mkvmerge recognizes the complete playlist, no temporary video copy is needed.**
 
@@ -51,4 +61,4 @@ Open **Job log** and look for the affected playlist name, such as `00000.mpls`. 
 | `mkvmerge clip sequence differs` | A clip is missing or out of order. Check that all referenced files are available under `BDMV/STREAM`. RipStation rejects an incomplete sequence. |
 | `Verified Dolby Vision Profile 7 · BL + EL + RPU` | The packet checks passed. The log also shows the frame count. Playback support still depends on the player and display. |
 
-RipStation also checks duration, audio tracks, selectable subtitles and chapters. If a title fails verification, RipStation removes its incomplete MKV, keeps verified titles and continues with the next selected title. See [FFmpeg for 2D MKV](../README.md#ffmpeg-for-2d-mkv) for the other checks and supported layouts.
+RipStation also checks duration, audio tracks, selectable subtitles and chapters. If a title fails verification, RipStation removes its incomplete MKV, keeps verified titles and continues with the next selected title. See [FFmpeg for 2D MKV](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/README.md#ffmpeg-for-2d-mkv) for the other checks and supported layouts.

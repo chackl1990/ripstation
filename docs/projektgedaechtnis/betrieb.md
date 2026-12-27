@@ -1,8 +1,17 @@
+---
+aliases:
+  - Erstinstallation
+  - Einstellungen
+  - Startskripte
+  - Tools & processes
+tags:
+  - ripstation/betrieb
+---
 # Betrieb
 
-[RipStation · Projektgedächtnis](../projektgedaechtnis.md)
+[Startseite](../README.md) · [Projektgedächtnis](../projektgedaechtnis.md)
 
-[Erstinstallation](#erstinstallation) · [Oberfläche und Einstellungen](#oberfläche-und-einstellungen) · [Einstellungen im Code finden](#einstellungen-im-code-finden) · [Start, Werkzeuge und eigene Skripte](#start-werkzeuge-und-eigene-skripte)
+Für die Einrichtung brauchst du Zugriff auf den Stations-PC. Prüfe die [Zielordner](ausgabe.md), bevor du [Laufwerke und Aufträge](auftraege.md) aktivierst.
 
 ## Erstinstallation
 
@@ -35,7 +44,7 @@ Die Kopfzeile aktualisiert CPU, RAM und GPU-Auslastung ungefähr alle zwei Sekun
 
 ## Einstellungen im Code finden
 
-[Settings und DEFAULTS](../../app/store.rb) bestimmen die erlaubten Felder und Werte. Die GUI lädt den validierten Stand und speichert eine vollständige Konfiguration. Die Tabelle dient zum Lesen von Backups und zur Fehlersuche. Für Änderungen im Betrieb die GUI verwenden.
+[Settings und DEFAULTS](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/app/store.rb) bestimmen die erlaubten Felder und Werte. Die GUI lädt den validierten Stand und speichert eine vollständige Konfiguration. Die Tabelle dient zum Lesen von Backups und zur Fehlersuche. Für Änderungen im Betrieb die GUI verwenden.
 
 | Felder in `config/settings.json` | Bedeutung |
 | --- | --- |
@@ -58,13 +67,13 @@ Nur lokal änderbar sind `lan`, `hosts`, `port`, `trusted_proxies`, `power`, `fo
 
 ## Start, Werkzeuge und eigene Skripte
 
-[install/manage.ps1](../../install/manage.ps1) verwaltet die Aufgabe, [install/launch.ps1](../../install/launch.ps1) den Ruby-Prozess und die Übergabe bei Updates. [install/packages.json](../../install/packages.json) legt die geprüften Pakete fest. Die Windows-Laufzeit verwendet RubyInstaller x64 UCRT mit Ruby-ABI 4.0 und den mit der App gelieferten Puma-Komponenten.
+[install/manage.ps1](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/install/manage.ps1) verwaltet die Aufgabe, [install/launch.ps1](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/install/launch.ps1) den Ruby-Prozess und die Übergabe bei Updates. [install/packages.json](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/install/packages.json) legt die geprüften Pakete fest. Die Windows-Laufzeit verwendet RubyInstaller x64 UCRT mit Ruby-ABI 4.0 und den mit der App gelieferten Puma-Komponenten.
 
-[ToolRepair](../../app/tool_repair.rb) prüft beim Start im Hintergrund die installierten Werkzeuge. dd, CUETools, FFmpeg mit FFprobe, mkvmerge und MVCSource können direkt repariert werden. Für AviSynth+ und MakeMKV kann eine manuelle Installation nötig sein. Betroffene Aufträge warten auf laufende Reparaturen. **Setup ready** bedeutet, dass der Installer bereitliegt. Fehler und fehlende Downloads stehen im Stationslog.
+[ToolRepair](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/app/tool_repair.rb) prüft beim Start im Hintergrund die installierten Werkzeuge. dd, CUETools, FFmpeg mit FFprobe, mkvmerge und MVCSource können direkt repariert werden. Für AviSynth+ und MakeMKV kann eine manuelle Installation nötig sein. Betroffene Aufträge warten auf laufende Reparaturen. **Setup ready** bedeutet, dass der Installer bereitliegt. Fehler und fehlende Downloads stehen im Stationslog.
 
 Nach Abschluss der Start-Reparaturen prüft `finish_startup`, ob alle Werkzeuge installiert sind. Erst dann laufen `after_tools_ready` und anschließend die lokalen Startskripte. Der eingebaute Hook ist im aktuellen Stand belegt. Bei einer fehlenden Installation nach der Nachinstallation die Station neu starten. Die Skripte sind keine garantierte Sperre vor dem Start aller Jobs.
 
-- Nur vertrauenswürdige, reguläre `.rb`-Dateien direkt unter [scripts/after_tools_ready/](../../scripts/after_tools_ready/) ablegen. Die Dateien werden von Git ignoriert. Separat sichern und Schreibrechte begrenzen.
+- Nur vertrauenswürdige, reguläre `.rb`-Dateien direkt unter [scripts/after_tools_ready/](https://github.com/chackl1990/ripstation/tree/2b284733a7dde264b045d3b29cf1b8c6366f713b/scripts/after_tools_ready) ablegen. Die Dateien werden von Git ignoriert. Separat sichern und Schreibrechte begrenzen.
 - Alphabetische Reihenfolge ohne Beachtung der Großschreibung, beispielsweise `01_check.rb` vor `10_prepare.rb`. Je Skript ein eigener Ruby-Prozess unter dem Stationskonto, Arbeitsverzeichnis ist die Installation. `__dir__` bezeichnet den Skriptordner.
 - `puts` und `info` melden Informationen, `warn` eine Warnung, `error` einen Fehler und `debug` Details. `error` allein beendet das Skript nicht. Eine unbehandelte Ausnahme oder ein fehlerhafter Exit wird mit Dateiname, Status und verfügbarer Diagnose protokolliert. Das nächste Skript kann weiterlaufen. Keine Zugangsdaten protokollieren.
 

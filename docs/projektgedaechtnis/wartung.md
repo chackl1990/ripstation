@@ -1,8 +1,16 @@
+---
+aliases:
+  - Backup
+  - Wiederherstellung
+  - Updates
+tags:
+  - ripstation/betrieb
+---
 # Wartung
 
-[RipStation · Projektgedächtnis](../projektgedaechtnis.md)
+[Startseite](../README.md) · [Projektgedächtnis](../projektgedaechtnis.md)
 
-[Sicherung und Wiederherstellung](#sicherung-und-wiederherstellung) · [Drei getrennte Updatewege](#drei-getrennte-updatewege)
+Vor einem Umzug die [gespeicherten Dateien](dateien.md) mit dem Umfang des Exports vergleichen. [Anmeldedaten und Zugriffssperren](netzwerk.md) erfordern besondere Aufmerksamkeit.
 
 ## Sicherung und Wiederherstellung
 
@@ -18,9 +26,9 @@ Im Leerlauf **Preview changes** öffnen. Besonders EXE-Pfade und Argumente prüf
 | Ruby | **Check Ruby version** vergleicht mit einer stabilen x64-RubyInstaller-Version. **Update Ruby** bereitet die passende Laufzeit mit Abhängigkeiten vor. Die von Puma unterstützte Ruby-ABI beachten. |
 | Werkzeuge | Fehlende Komponenten über **Tools & processes**, umfassende Aktualisierung über `install\update.bat`. Die App-Aktualisierung ersetzt keine vollständige Toolinstallation. |
 
-**Verteilung der Dokumentation.** [package.ps1](../../install/package.ps1) nimmt den vollständigen Ordner `docs/` ins Installations-ZIP auf. Der App-Updater übernimmt aus diesem Ordner derzeit nur `network-login.md`. Deshalb für dieses Projektgedächtnis und die UHD-Anleitung den Stand im Repository oder im vollständigen Paket prüfen.
+**Verteilung der Dokumentation.** [package.ps1](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/install/package.ps1) nimmt den vollständigen Ordner `docs/` ins Installations-ZIP auf. Der App-Updater übernimmt aus diesem Ordner derzeit nur `network-login.md`. Deshalb für dieses Projektgedächtnis und die UHD-Anleitung den Stand im Repository oder im vollständigen Paket prüfen.
 
-Ein Update wartet auf Leerlauf und hält neue Aufträge zurück. Der Launcher prüft das Paket, sichert den alten Stand, wechselt die Dateien und prüft den Neustart. Bei fehlgeschlagenem Start ist ein Rollback vorgesehen. [install/updates.ps1](../../install/updates.ps1) und [install/ruby-update.ps1](../../install/ruby-update.ps1) regeln die Übergabe. Nach einem Neustart ohne gemerkte Sitzung erneut anmelden.
+Ein Update wartet auf Leerlauf und hält neue Aufträge zurück. Der Launcher prüft das Paket, sichert den alten Stand, wechselt die Dateien und prüft den Neustart. Bei fehlgeschlagenem Start ist ein Rollback vorgesehen. [install/updates.ps1](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/install/updates.ps1) und [install/ruby-update.ps1](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/install/ruby-update.ps1) regeln die Übergabe. Nach einem Neustart ohne gemerkte Sitzung erneut anmelden.
 
 Für öffentliche Releases erwartet der Updater ein passendes Tag, `RipStation.zip` und einen SHA-256-Digest. Für `main` muss der aktuelle Commit die Ruby- und Windows-Prüfungen sowie die ZIP-Verifikation bestanden haben. Der Status `ripstation/main-zip` gehört zum konkreten Commit. Bei einem neuen, noch ungeprüften Stand warten. Eine Änderung am generierten ZIP kann eine erneute Prüfung desselben Commits erforderlich machen.
 

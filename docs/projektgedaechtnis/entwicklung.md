@@ -1,8 +1,16 @@
+---
+aliases:
+  - Entwicklung und Tests
+  - Simulation
+  - Testauswahl
+tags:
+  - ripstation/technik
+---
 # Entwicklung und Tests
 
-[RipStation · Projektgedächtnis](../projektgedaechtnis.md)
+[Startseite](../README.md) · [Projektgedächtnis](../projektgedaechtnis.md)
 
-[Simulation starten](#simulation-starten) · [Welche Prüfung gehört zu welcher Änderung?](#welche-prüfung-gehört-zu-welcher-änderung) · [Regeln für die nächste Änderung](#regeln-für-die-nächste-änderung)
+Für Änderungen zuerst die [zuständigen Module](architektur.md) bestimmen. Die [offenen Prüfungen](pruefstand.md) zeigen, wo zusätzlich echte Hardware benötigt wird.
 
 ## Simulation starten
 
@@ -19,7 +27,7 @@ gem install puma -v 8.2.0
 ruby app/ripstation.rb --demo
 ```
 
-Die Simulation läuft standardmäßig auf [127.0.0.1:3000](http://127.0.0.1:3000/) und verwendet ein eigenes Admin-Passwort. `PORT` überschreibt den Demo-Port. Die simulierten Laufwerke und Freigaben greifen nicht auf reale Discs oder NAS-Ziele zu. Der Audio-Encodertest nutzt echtes FFmpeg. Für den Dashboard-Test stehen [Browser-Szenarien](../../test/browser.py) mit Playwright und Chromium bereit.
+Die Simulation läuft standardmäßig auf [127.0.0.1:3000](http://127.0.0.1:3000/) und verwendet ein eigenes Admin-Passwort. `PORT` überschreibt den Demo-Port. Die simulierten Laufwerke und Freigaben greifen nicht auf reale Discs oder NAS-Ziele zu. Der Audio-Encodertest nutzt echtes FFmpeg. Für den Dashboard-Test stehen [Browser-Szenarien](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/test/browser.py) mit Playwright und Chromium bereit.
 
 ## Welche Prüfung gehört zu welcher Änderung?
 
@@ -41,15 +49,16 @@ ruby test/station_test.rb -n /makemkv/
 ruby test/admin_test.rb
 ```
 
-Das Installations-ZIP enthält keinen Testbaum. Für die Entwicklung die Repository-Kopie mit `test/` und `.github/` verwenden. Die [vollständige Testanleitung](../../README.md#development-and-tests) beschreibt zusätzliche Programme und Umgebungsvariablen. Windows-Tests mit Laufwerksaktionen, Installation oder Rollback in einer isolierten Testumgebung ausführen. [Test](../../.github/workflows/test.yml) prüft Ruby und Windows sowie auf `main` das Updatepaket. [Windows release](../../.github/workflows/release.yml) ist ein separater Ablauf für Versionstags. Ein Push auf `main` erstellt kein Release.
+Das Installations-ZIP enthält keinen Testbaum. Für die Entwicklung die Repository-Kopie mit `test/` und `.github/` verwenden. Die [vollständige Testanleitung](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/README.md#development-and-tests) beschreibt zusätzliche Programme und Umgebungsvariablen. Windows-Tests mit Laufwerksaktionen, Installation oder Rollback in einer isolierten Testumgebung ausführen. [Test](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/.github/workflows/test.yml) prüft Ruby und Windows sowie auf `main` das Updatepaket. [Windows release](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/.github/workflows/release.yml) ist ein separater Ablauf für Versionstags. Ein Push auf `main` erstellt kein Release.
 
 ## Regeln für die nächste Änderung
 
 - Bei neuen Einstellungen Defaults, Validierung und Migration in `store.rb`, GUI, lokale Beschränkungen, ältere Backups und gegebenenfalls `IsoQueue::PROFILE` beziehungsweise `SAVED` zusammen prüfen. Klar festlegen, ob der Wert live oder erst für den nächsten Job gilt.
 - Bei neuen Readern Medienerkennung, Eingangsprüfung, Jobklasse, benötigte Tools, Titelwahl, Abbruch, Zielkonflikte, Verifikation und Bericht getrennt testen. Keine stillen Codec-Wechsel und keine Veröffentlichung eines ungeprüften Teilergebnisses als vollständigen Film.
 - Bei API-Änderungen neben Erfolg auch unberechtigte, veraltete oder ungültige Anfragen testen. Die Anmeldung und lokalen Einschränkungen müssen auch hinter dem Proxy gelten.
-- Bei Änderungen an nativen Komponenten die reproduzierbaren Builds [Puma](../../install/build-puma.sh) und [libbluray](../../install/build-bluray.sh) zusammen mit Manifest und Windows-Tests prüfen.
-- Das Projektgedächtnis bei fachlichen Änderungen aktualisieren. Den geprüften Code-Commit im [Inhaltsverzeichnis](../projektgedaechtnis.md) anpassen, Beispiele und Links prüfen und offene Tests erst nach tatsächlicher Bestätigung schließen.
+- Bei Änderungen an nativen Komponenten die reproduzierbaren Builds [Puma](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/install/build-puma.sh) und [libbluray](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/install/build-bluray.sh) zusammen mit Manifest und Windows-Tests prüfen.
+- Das Projektgedächtnis bei fachlichen Änderungen aktualisieren. Bei einem neuen Prüfstand den Commit im [Inhaltsverzeichnis](../projektgedaechtnis.md) und in den GitHub-Links gemeinsam aktualisieren. Beispiele und Links prüfen und offene Tests erst nach tatsächlicher Bestätigung schließen.
+- Neue Notizen auf der [Startseite](../README.md) und im [Inhaltsverzeichnis](../projektgedaechtnis.md) eintragen. Im YAML-Kopf Suchnamen unter `aliases` und einen passenden Themenpfad unter `tags` ergänzen. Relative Markdown-Links innerhalb von `docs/` funktionieren auch ohne Internet.
 
 ---
 

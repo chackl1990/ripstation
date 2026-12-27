@@ -1,12 +1,21 @@
+---
+aliases:
+  - Quellen und Aufträge
+  - Warteschlange
+  - Batch-Jobs
+  - Mount ISO
+tags:
+  - ripstation/betrieb
+---
 # Quellen und Aufträge
 
-[RipStation · Projektgedächtnis](../projektgedaechtnis.md)
+[Startseite](../README.md) · [Projektgedächtnis](../projektgedaechtnis.md)
 
-[Von der Disc zum Auftrag](#von-der-disc-zum-auftrag) · [Einzel-ISO und Warteschlange](#einzel-iso-und-warteschlange) · [Ressourcen und Änderungen im laufenden Betrieb](#ressourcen-und-änderungen-im-laufenden-betrieb)
+Wähle zuerst die Quelle. Sie bestimmt, ob du ein [ISO-Abbild](iso.md), [Audiotracks](audio.md) oder [Videotitel](video.md) speichern kannst.
 
 ## Von der Disc zum Auftrag
 
-[Windows](../../app/windows.rb) ermittelt Laufwerks- und Medieninformationen. [Media](../../app/media.rb) prüft unter anderem die Verzeichnisse `BDMV`, `VIDEO_TS`, `MPEGAV` und `MPEG2`. Für 3D zählen das 3D-Flag beziehungsweise passende SSIF-Dateien, für UHD der Blu-ray-Index. Die Audio-/Datenunterscheidung nutzt das Inhaltsverzeichnis der CD. Der Volumename allein bestimmt das Format nicht.
+[Windows](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/app/windows.rb) ermittelt Laufwerks- und Medieninformationen. [Media](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/app/media.rb) prüft unter anderem die Verzeichnisse `BDMV`, `VIDEO_TS`, `MPEGAV` und `MPEG2`. Für 3D zählen das 3D-Flag beziehungsweise passende SSIF-Dateien, für UHD der Blu-ray-Index. Die Audio-/Datenunterscheidung nutzt das Inhaltsverzeichnis der CD. Der Volumename allein bestimmt das Format nicht.
 
 | Quelle | Mögliche Ausgabe |
 | --- | --- |
@@ -50,7 +59,7 @@ Nach Einlegen einer physischen Disc wartet die Station zehn Sekunden. Bei vorüb
 | Audioformat und Encoderparameter | WAV | Bis zum Finalisieren änderbar. Bei Änderung während der Konvertierung werden Tracks aus der gewählten WAV neu erzeugt. Lesemodus und Durchläufe bleiben unverändert. |
 | Name und Metadaten | Pro Auftrag | Bis zum jeweiligen Übernahmepunkt änderbar. Während der Veröffentlichung sind Änderungen gesperrt. |
 
-[RipProgress](../../app/rip_progress.rb) verwendet Messpunkte im Abstand von zehn Sekunden über maximal fünf Minuten. Fortschrittseinheiten hängen von der Phase ab, etwa Bytes, Wiedergabezeit, Frames oder PCM-Daten. **Left in step** bezieht sich nur auf die aktuelle Phase. Nach 30 Sekunden ohne Fortschritt verschwindet die Prognose. Das ist unabhängig vom konfigurierten Stillstandsabbruch.
+[RipProgress](https://github.com/chackl1990/ripstation/blob/2b284733a7dde264b045d3b29cf1b8c6366f713b/app/rip_progress.rb) verwendet Messpunkte im Abstand von zehn Sekunden über maximal fünf Minuten. Fortschrittseinheiten hängen von der Phase ab, etwa Bytes, Wiedergabezeit, Frames oder PCM-Daten. **Left in step** bezieht sich nur auf die aktuelle Phase. Nach 30 Sekunden ohne Fortschritt verschwindet die Prognose. Das ist unabhängig vom konfigurierten Stillstandsabbruch.
 
 ---
 

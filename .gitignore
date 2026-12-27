@@ -15,3 +15,8 @@
 *.7z
 *.log
 *.partial
+
+# Keep personal Obsidian workspaces, plugins and deleted notes local.
+/docs/.obsidian/*
+!/docs/.obsidian/app.json
+/docs/.trash/
